@@ -90,6 +90,29 @@
     </form>
   </div>
 
+  <!-- GitHub Write Approval Modal -->
+  <div id="ghConfirmModal" class="fixed inset-0 z-[90] hidden items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+    <div class="hud-panel rounded-2xl w-full max-w-md max-h-[82vh] flex flex-col border border-amber-400/50 overflow-hidden">
+      <div class="flex items-center justify-between px-4 py-3 border-b border-amber-500/20 bg-[#071320]/95 shrink-0">
+        <h3 class="font-hud text-xs text-amber-300 flex items-center gap-1.5">
+          <i data-lucide="shield-check" class="w-4 h-4"></i> APPROVE GITHUB WRITE
+        </h3>
+        <button id="ghCancelTopBtn" type="button" class="text-cyan-200/60 hover:text-cyan-100 p-1">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div class="flex-1 overflow-y-auto msg-scroll px-4 py-3 space-y-2 text-xs">
+        <div id="ghConfirmMeta" class="font-mono-hud text-cyan-200 break-all"></div>
+        <div id="ghConfirmMsg" class="text-cyan-100/80"></div>
+        <pre id="ghConfirmPreview" class="p-2.5 rounded-xl bg-slate-950/90 border border-cyan-500/20 text-[10px] font-mono-hud text-cyan-200/85 overflow-x-auto max-h-56 whitespace-pre-wrap break-words"></pre>
+      </div>
+      <div class="flex items-center justify-end gap-2 px-4 py-3 border-t border-cyan-500/20 bg-[#071320]/95 shrink-0">
+        <button id="ghDenyBtn" type="button" class="px-3.5 py-2 rounded-xl border border-cyan-500/30 bg-slate-900/80 text-cyan-200 text-xs font-medium">Cancel</button>
+        <button id="ghApproveBtn" type="button" class="px-3.5 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-semibold">Approve &amp; Commit</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Toast Notification -->
   <div id="toast" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full hud-panel border border-cyan-400/50 text-xs font-medium text-cyan-100 opacity-0 pointer-events-none transition-all duration-300 translate-y-[-8px] max-w-[90vw] text-center"></div>
 
@@ -341,6 +364,13 @@
             class="sm:col-span-2 bg-slate-950/70 border border-cyan-500/25 rounded-xl px-3 py-2 text-xs text-cyan-50 placeholder-cyan-200/35 focus:outline-none focus:border-cyan-400" />
           <input id="upgradePathInput" type="text" placeholder="index.html"
             class="bg-slate-950/70 border border-cyan-500/25 rounded-xl px-3 py-2 text-xs text-cyan-50 placeholder-cyan-200/35 focus:outline-none focus:border-cyan-400" />
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2 p-2.5 rounded-xl bg-slate-950/65 border border-cyan-500/20 text-xs">
+          <span id="ghAccountStatus" class="flex-1 min-w-[160px] font-mono-hud text-[11px] text-cyan-200/75 truncate">GitHub Account: Not verified</span>
+          <button id="verifyGhBtn" type="button" class="px-2.5 py-1 rounded-lg border border-cyan-400/40 bg-cyan-500/10 hover:bg-cyan-500/20 text-[11px] text-cyan-200 transition">Connect / Verify</button>
+          <button id="listMyReposBtn" type="button" class="px-2.5 py-1 rounded-lg border border-cyan-500/30 bg-slate-900/70 hover:bg-cyan-500/15 text-[11px] text-cyan-200 transition">My Repos</button>
+          <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1 rounded-lg border border-emerald-500/30 text-[11px] text-emerald-300 hover:bg-emerald-500/10 transition">New Token ↗</a>
         </div>
 
         <div class="flex flex-wrap gap-2">
@@ -1281,6 +1311,113 @@
       }
     }
 
+    function requestGitHubApproval(owner, repo, filePath, message, content) {
+      return new Promise((resolve) => {
+        const modal = $('ghConfirmModal');
+        $('ghConfirmMeta').textContent = `${owner}/${repo} → ${filePath}`;
+        $('ghConfirmMsg').textContent = `Commit message: ${message}`;
+        const str = String(content || '');
+        $('ghConfirmPreview').textContent = str.length > 900 ? str.slice(0, 900) + '\n... (' + str.length + ' chars total)' : str;
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+        if (window.lucide) lucide.createIcons();
+
+        const cleanup = (ok) => {
+          modal.classList.add('hidden');
+          modal.classList.remove('flex');
+          $('ghApproveBtn').onclick = null;
+          $('ghDenyBtn').onclick = null;
+          $('ghCancelTopBtn').onclick = null;
+          resolve(ok);
+        };
+        $('ghApproveBtn').onclick = () => cleanup(true);
+        $('ghDenyBtn').onclick = () => cleanup(false);
+        $('ghCancelTopBtn').onclick = () => cleanup(false);
+      });
+    }
+
+    async function verifyGitHubAccount() {
+      const statusEl = $('ghAccountStatus');
+      if (!state.githubToken) {
+        if (statusEl) statusEl.textContent = 'Add a GitHub PAT in Settings first';
+        return { ok: false, error: 'Add a GitHub PAT in Settings (Contents: Read & Write).' };
+      }
+      try {
+        const r = await fetch('https://api.github.com/user', { headers: ghHeaders() });
+        if (!r.ok) {
+          if (statusEl) statusEl.textContent = `Auth failed (HTTP ${r.status})`;
+          return { ok: false, error: `GitHub HTTP ${r.status}` };
+        }
+        const u = await r.json();
+        if (statusEl) statusEl.textContent = `Connected: @${u.login} (${u.public_repos} public repos)`;
+        return { ok: true, login: u.login, public_repos: u.public_repos, url: u.html_url };
+      } catch (e) {
+        return { ok: false, error: e.message };
+      }
+    }
+
+    async function listMyGitHubRepos() {
+      if (!state.githubToken) return { ok: false, error: 'Add a GitHub PAT in Settings first.' };
+      try {
+        const r = await fetch('https://api.github.com/user/repos?sort=updated&per_page=10', { headers: ghHeaders() });
+        if (!r.ok) return { ok: false, error: `GitHub HTTP ${r.status}` };
+        const list = await r.json();
+        const repos = (Array.isArray(list) ? list : []).map(x => ({ full_name: x.full_name, private: !!x.private, url: x.html_url, updated: x.updated_at }));
+        return { ok: true, repos };
+      } catch (e) {
+        return { ok: false, error: e.message };
+      }
+    }
+
+    async function readGitHubFile(owner, repo, filePath) {
+      try {
+        const url = `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/contents/${String(filePath).split('/').map(encodeURIComponent).join('/')}`;
+        const r = await fetch(url, { headers: ghHeaders() });
+        if (!r.ok) return { ok: false, error: `GitHub HTTP ${r.status}` };
+        const d = await r.json();
+        const text = d.content ? decodeBase64Utf8(d.content) : '';
+        return { ok: true, path: d.path, sha: d.sha, size: d.size, content: text.slice(0, 6000) };
+      } catch (e) {
+        return { ok: false, error: e.message };
+      }
+    }
+
+    async function writeGitHubFileWithApproval(owner, repo, filePath, message, content) {
+      if (!state.githubToken) return { ok: false, error: 'Add a GitHub PAT in Settings with Contents: Read & Write permission.' };
+      const cleanOwner = String(owner || '').trim();
+      const cleanRepo = String(repo || '').trim();
+      const cleanPath = String(filePath || '').trim().replace(/^\/+/, '');
+      const cleanMsg = String(message || `Update ${cleanPath} via J.A.R.V.I.S.`).trim();
+      if (!cleanOwner || !cleanRepo || !cleanPath) return { ok: false, error: 'owner, repo, and path are required.' };
+
+      const approved = await requestGitHubApproval(cleanOwner, cleanRepo, cleanPath, cleanMsg, content);
+      if (!approved) return { ok: false, error: 'Cancelled by user.' };
+
+      try {
+        const url = `https://api.github.com/repos/${encodeURIComponent(cleanOwner)}/${encodeURIComponent(cleanRepo)}/contents/${cleanPath.split('/').map(encodeURIComponent).join('/')}`;
+        let existingSha = null;
+        const head = await fetch(url, { headers: ghHeaders() });
+        if (head.ok) {
+          const hj = await head.json();
+          existingSha = hj.sha || null;
+        }
+        const body = { message: cleanMsg, content: encodeBase64Utf8(String(content || '')) };
+        if (existingSha) body.sha = existingSha;
+        const put = await fetch(url, { method: 'PUT', headers: ghHeaders(true), body: JSON.stringify(body) });
+        if (!put.ok) {
+          let detail = `GitHub HTTP ${put.status}`;
+          try { const ej = await put.json(); if (ej?.message) detail += `: ${ej.message}`; } catch (e) {}
+          return { ok: false, error: detail };
+        }
+        const d = await put.json();
+        if (d.content?.html_url) appendSourceLinks([{ title: `Committed ${cleanPath}`, url: d.content.html_url }]);
+        showToast(`Committed ${cleanPath} to ${cleanOwner}/${cleanRepo}`);
+        return { ok: true, path: cleanPath, sha: d.content?.sha, url: d.content?.html_url };
+      } catch (e) {
+        return { ok: false, error: e.message };
+      }
+    }
+
     function renderBlenderVault() {
       const list = $('blenderVaultList');
       if (!list) return;
@@ -1617,6 +1754,39 @@
           }
         },
         {
+          name: 'github_list_my_repos',
+          description: 'List the authenticated user own GitHub repositories (requires GitHub PAT in Settings).',
+          parameters: { type: 'OBJECT', properties: {} }
+        },
+        {
+          name: 'github_read_file',
+          description: 'Read a text/code file from a GitHub repository so J.A.R.V.I.S. can inspect or modify it.',
+          parameters: {
+            type: 'OBJECT',
+            properties: {
+              owner: { type: 'STRING', description: 'Repository owner.' },
+              repo: { type: 'STRING', description: 'Repository name.' },
+              path: { type: 'STRING', description: 'File path inside the repo, e.g. index.html or skills/notes.md' }
+            },
+            required: ['owner', 'repo', 'path']
+          }
+        },
+        {
+          name: 'github_write_file',
+          description: 'Create or update a file inside the user GitHub repository (always shows an in-app Approve & Commit modal before writing).',
+          parameters: {
+            type: 'OBJECT',
+            properties: {
+              owner: { type: 'STRING', description: 'Repository owner.' },
+              repo: { type: 'STRING', description: 'Repository name.' },
+              path: { type: 'STRING', description: 'File path to create or update.' },
+              message: { type: 'STRING', description: 'Short git commit message.' },
+              content: { type: 'STRING', description: 'Full file content to commit.' }
+            },
+            required: ['owner', 'repo', 'path', 'message', 'content']
+          }
+        },
+        {
           name: 'github_install_soul',
           description: 'Download and activate a SOUL.md or Markdown personality file from GitHub to upgrade JARVIS behavior live.',
           parameters: {
@@ -1792,6 +1962,15 @@
       if (name === 'search_images') {
         return await searchWikimediaImages(args.query);
       }
+      if (name === 'github_list_my_repos') {
+        return await listMyGitHubRepos();
+      }
+      if (name === 'github_read_file') {
+        return await readGitHubFile(args.owner, args.repo, args.path);
+      }
+      if (name === 'github_write_file') {
+        return await writeGitHubFileWithApproval(args.owner, args.repo, args.path, args.message, args.content);
+      }
       if (name === 'github_install_soul') {
         return await installSoulFromGitHub(args.owner, args.repo, args.path);
       }
@@ -1829,7 +2008,7 @@
       const recalled = recallMemories(prompt, 6, true);
       const memBlock = recalled.map(r => `- [${r.mem.category}${r.mem.pinned ? ',pinned' : ''}] ${r.mem.text}`).join('\n');
       const soulBlock = state.soulPrompt ? `\n\nInstalled SOUL.md persona overlay (${state.soulName}):\n${state.soulPrompt}\n` : '';
-      const systemPrompt = `You are J.A.R.V.I.S. (powered by Gemma 4), a calm, sharp, subtly witty personal AI agent running on the user's Samsung Galaxy S22 Ultra. Address the user as "${state.userTitle}". Keep responses crisp, practical, and ideally 1 to 3 sentences suitable for voice playback. Use your tools whenever the user asks to remember/delete something, search memories, set or cancel a timer, inspect device telemetry, search the live web, query/create GitHub issues, check for GitHub self-upgrades, install a SOUL.md personality from GitHub, generate Blender Python (.py) scripts, dispatch remote Blender commands, or trigger an automation webhook.${soulBlock}\n\nRelevant smart memories:\n${memBlock || '(empty)'}`;
+      const systemPrompt = `You are J.A.R.V.I.S. (powered by Gemma 4), a calm, sharp, subtly witty personal AI agent running on the user's Samsung Galaxy S22 Ultra. Address the user as "${state.userTitle}". Keep responses crisp, practical, and ideally 1 to 3 sentences suitable for voice playback. Use your tools whenever the user asks to remember/delete something, search memories, set or cancel a timer, inspect device telemetry, search the live web, query/create GitHub issues, check for GitHub self-upgrades, list/read/write files in the user GitHub account (with approval before committing), install a SOUL.md personality from GitHub, generate Blender Python (.py) scripts, dispatch remote Blender commands, or trigger an automation webhook.${soulBlock}\n\nRelevant smart memories:\n${memBlock || '(empty)'}`;
 
       // Build strictly alternating history (excluding the just-appended current user prompt)
       const prior = state.history.slice(0, -1).slice(-8);
@@ -2346,6 +2525,33 @@
     updateSoulUI();
     $('upgradeRepoInput').value = state.upgradeRepo;
     $('upgradePathInput').value = state.upgradePath;
+
+    $('verifyGhBtn').addEventListener('click', async () => {
+      const res = await verifyGitHubAccount();
+      showToast(res.ok ? `Connected as @${res.login}` : res.error);
+    });
+
+    $('listMyReposBtn').addEventListener('click', async () => {
+      const out = $('upgradeOutput');
+      out.classList.remove('hidden');
+      const res = await listMyGitHubRepos();
+      if (!res.ok) {
+        out.textContent = res.error;
+        return;
+      }
+      out.innerHTML = `<div class="font-mono-hud text-cyan-300 mb-1">YOUR REPOS (tap to select)</div>` +
+        res.repos.map(r => `<button type="button" data-pick-repo="${escapeHtml(r.full_name)}" class="pick-gh-repo w-full text-left px-2.5 py-1.5 rounded-lg bg-slate-900/80 border border-cyan-500/20 hover:border-cyan-400/50 text-[11px] font-mono-hud text-cyan-100 flex justify-between"><span>${escapeHtml(r.full_name)}</span><span class="text-cyan-200/50">${r.private ? 'private' : 'public'}</span></button>`).join('');
+      out.querySelectorAll('.pick-gh-repo').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.upgradeRepo = btn.dataset.pickRepo;
+          $('upgradeRepoInput').value = state.upgradeRepo;
+          Store.set('jarvis_upgrade_repo', state.upgradeRepo);
+          showToast(`Selected ${state.upgradeRepo}`);
+        });
+      });
+    });
+
+    if (state.githubToken) verifyGitHubAccount();
 
     $('checkUpgradeBtn').addEventListener('click', async () => {
       const badge = $('upgradeStatusBadge');
