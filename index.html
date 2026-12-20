@@ -339,7 +339,7 @@
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
           <input id="upgradeRepoInput" type="text" placeholder="owner/repo (e.g. you/jarvis-s22)"
             class="sm:col-span-2 bg-slate-950/70 border border-cyan-500/25 rounded-xl px-3 py-2 text-xs text-cyan-50 placeholder-cyan-200/35 focus:outline-none focus:border-cyan-400" />
-          <input id="upgradePathInput" type="text" placeholder="jarvis_s22.html"
+          <input id="upgradePathInput" type="text" placeholder="index.html"
             class="bg-slate-950/70 border border-cyan-500/25 rounded-xl px-3 py-2 text-xs text-cyan-50 placeholder-cyan-200/35 focus:outline-none focus:border-cyan-400" />
         </div>
 
@@ -594,7 +594,7 @@
       memFilter: 'all',
       memBackend: 'localStorage',
       upgradeRepo: Store.get('jarvis_upgrade_repo', ''),
-      upgradePath: Store.get('jarvis_upgrade_path', 'jarvis_s22.html'),
+      upgradePath: Store.get('jarvis_upgrade_path', 'index.html'),
       installedSha: Store.get('jarvis_installed_sha', ''),
       soulName: Store.get('jarvis_soul_name', ''),
       soulPrompt: Store.get('jarvis_soul_prompt', ''),
@@ -1098,7 +1098,7 @@
 
     async function checkGitHubUpgrade(repoSlug, filePath) {
       const cleanRepo = String(repoSlug || state.upgradeRepo || '').trim();
-      const cleanPath = String(filePath || state.upgradePath || 'jarvis_s22.html').trim();
+      const cleanPath = String(filePath || state.upgradePath || 'index.html').trim();
       if (!/^[\w.-]+\/[\w.-]+$/.test(cleanRepo)) {
         return { ok: false, error: 'Enter a valid GitHub repo (owner/repo).' };
       }
@@ -1509,7 +1509,7 @@
             type: 'OBJECT',
             properties: {
               repo: { type: 'STRING', description: 'Optional owner/repo slug; defaults to the configured repo.' },
-              path: { type: 'STRING', description: 'Optional file path; defaults to jarvis_s22.html.' }
+              path: { type: 'STRING', description: 'Optional file path; defaults to index.html.' }
             }
           }
         },

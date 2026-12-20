@@ -1,5 +1,5 @@
 {
-  "name": "J.A.R.V.I.S. — S22 Ultra Agent",
+  "name": "J.A.R.V.I.S. \u2014 S22 Ultra Agent",
   "short_name": "J.A.R.V.I.S.",
   "description": "Personal AMOLED AI agent powered by Gemma 4, Smart Memory, Voice, Web, GitHub, and Blender tools.",
   "start_url": "./index.html",
@@ -9,6 +9,18 @@
   "background_color": "#03060a",
   "theme_color": "#03060a",
   "icons": [
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
     {
       "src": "./icon.svg",
       "sizes": "any",
