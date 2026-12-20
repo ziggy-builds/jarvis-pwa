@@ -470,6 +470,17 @@
           <input id="contWindowToggle" type="checkbox" class="accent-cyan-400 w-4 h-4 shrink-0" />
         </label>
 
+        <div class="p-2.5 rounded-xl bg-slate-950/60 border border-cyan-500/20 space-y-2">
+          <label class="flex items-center justify-between gap-3 cursor-pointer">
+            <div>
+              <div class="text-xs font-medium text-cyan-200">Wake Word Gate (Always-On)</div>
+              <div class="text-[10px] text-cyan-200/50">Ignore background speech unless your wake phrase is heard</div>
+            </div>
+            <input id="wakeWordToggle" type="checkbox" class="accent-cyan-400 w-4 h-4 shrink-0" />
+          </label>
+          <input id="wakeWordInput" type="text" placeholder="jarvis" class="w-full bg-slate-950/80 border border-cyan-500/25 rounded-lg px-2.5 py-1.5 text-xs text-cyan-50 placeholder-cyan-200/35 focus:outline-none focus:border-cyan-400" />
+        </div>
+
         <div>
           <label for="githubTokenInput" class="block text-xs font-medium text-cyan-200 mb-1">GitHub Token (Optional PAT)</label>
           <input id="githubTokenInput" type="password" placeholder="ghp_..." class="w-full bg-slate-950/80 border border-cyan-500/30 rounded-xl px-3 py-2 text-sm text-cyan-50 placeholder-cyan-200/30 focus:outline-none focus:border-cyan-400" />
@@ -477,9 +488,10 @@
         </div>
 
         <div>
-          <label for="blenderBridgeInput" class="block text-xs font-medium text-cyan-200 mb-1">Blender Bridge URL (Optional HTTPS)</label>
+          <label for="blenderBridgeInput" class="block text-xs font-medium text-cyan-200 mb-1">Blender Bridge URL &amp; Token (Optional HTTPS)</label>
           <input id="blenderBridgeInput" type="url" placeholder="https://your-tunnel.example.com/blender" class="w-full bg-slate-950/80 border border-cyan-500/30 rounded-xl px-3 py-2 text-sm text-cyan-50 placeholder-cyan-200/30 focus:outline-none focus:border-cyan-400" />
-          <p class="text-[10px] text-cyan-200/50 mt-1">HTTPS endpoint connected to your PC Blender listener for remote execution.</p>
+          <input id="blenderTokenInput" type="password" placeholder="Optional Bearer token (for carlosh7/blender-mcp)" class="w-full mt-1.5 bg-slate-950/80 border border-cyan-500/25 rounded-xl px-3 py-1.5 text-xs text-cyan-50 placeholder-cyan-200/30 focus:outline-none focus:border-cyan-400" />
+          <p class="text-[10px] text-cyan-200/50 mt-1">Supports authenticated REST bridges like carlosh7/blender-mcp over an HTTPS tunnel.</p>
         </div>
 
         <div>
@@ -576,6 +588,9 @@
       contTimer: null,
       githubToken: Store.get('jarvis_github_token', ''),
       blenderBridgeUrl: Store.get('jarvis_blender_bridge', ''),
+      blenderBridgeToken: Store.get('jarvis_blender_token', ''),
+      wakeWordEnabled: Store.get('jarvis_wake_enabled', false),
+      wakeWord: Store.get('jarvis_wake_word', 'jarvis'),
       blenderScripts: Store.get('jarvis_blender_scripts', []),
       webhookUrl: Store.get('jarvis_webhook', ''),
       pendingImage: null, // { mimeType, data (base64), name }
@@ -1049,6 +1064,55 @@
       row.appendChild(chip);
       log.appendChild(row);
       log.scrollTop = log.scrollHeight;
+    }
+
+    function appendImageGallery(images = []) {
+      if (!images.length) return;
+      const log = $('chatLog');
+      const grid = document.createElement('div');
+      grid.className = 'grid grid-cols-3 gap-1.5 max-w-[95%]';
+      images.slice(0, 3).forEach(img => {
+        if (!img.thumb || !img.thumb.startsWith('https://')) return;
+        const a = document.createElement('a');
+        a.href = img.pageUrl || img.thumb;
+        a.target = '_blank';
+        a.rel = 'noopener noreferrer';
+        a.className = 'block rounded-xl overflow-hidden border border-cyan-500/30 bg-slate-950/80 hover:border-cyan-300 transition';
+        const el = document.createElement('img');
+        el.src = img.thumb;
+        el.alt = img.title || 'Image result';
+        el.className = 'w-full h-24 object-cover';
+        a.appendChild(el);
+        grid.appendChild(a);
+      });
+      log.appendChild(grid);
+      log.scrollTop = log.scrollHeight;
+    }
+
+    async function searchWikimediaImages(query) {
+      const q = String(query || '').trim();
+      if (!q) return { ok: false, error: 'Empty image query.' };
+      try {
+        const url = `https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrnamespace=6&gsrlimit=6&gsrsearch=${encodeURIComponent(q)}&prop=imageinfo&iiprop=url|mime&iiurlwidth=480&format=json&origin=*`;
+        const r = await fetch(url);
+        if (!r.ok) return { ok: false, error: `Commons HTTP ${r.status}` };
+        const d = await r.json();
+        const pages = Object.values(d?.query?.pages || {});
+        const imgs = pages.map(p => {
+          const info = p.imageinfo?.[0];
+          if (!info || !/^image\/(jpeg|png|webp)$/i.test(info.mime || '')) return null;
+          return {
+            title: String(p.title || '').replace(/^File:/i, ''),
+            thumb: info.thumburl || info.url,
+            pageUrl: info.descriptionurl || info.url
+          };
+        }).filter(Boolean).slice(0, 3);
+        if (!imgs.length) return { ok: false, error: 'No matching photos found.' };
+        appendImageGallery(imgs);
+        return { ok: true, count: imgs.length, titles: imgs.map(i => i.title) };
+      } catch (e) {
+        return { ok: false, error: e.message };
+      }
     }
 
     function appendSourceLinks(links = []) {
@@ -1544,6 +1608,15 @@
           }
         },
         {
+          name: 'search_images',
+          description: 'Search Wikimedia Commons for real photos and display them inline in the chat stream (no API key required).',
+          parameters: {
+            type: 'OBJECT',
+            properties: { query: { type: 'STRING', description: 'Image search keywords, e.g. tree in the desert' } },
+            required: ['query']
+          }
+        },
+        {
           name: 'github_install_soul',
           description: 'Download and activate a SOUL.md or Markdown personality file from GitHub to upgrade JARVIS behavior live.',
           parameters: {
@@ -1701,9 +1774,11 @@
           return { ok: false, error: 'No HTTPS Blender Bridge URL configured in Settings. Use blender_generate_script instead.' };
         }
         try {
+          const bHeaders = { 'Content-Type': 'application/json' };
+          if (state.blenderBridgeToken) bHeaders['Authorization'] = `Bearer ${state.blenderBridgeToken}`;
           const r = await fetch(state.blenderBridgeUrl, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: bHeaders,
             body: JSON.stringify({ command: args.command, code: args.code || '', source: 'jarvis_s22', ts: Date.now() })
           });
           return { ok: r.ok, status: r.status, command: args.command };
@@ -1713,6 +1788,9 @@
       }
       if (name === 'github_check_upgrade') {
         return await checkGitHubUpgrade(args.repo, args.path);
+      }
+      if (name === 'search_images') {
+        return await searchWikimediaImages(args.query);
       }
       if (name === 'github_install_soul') {
         return await installSoulFromGitHub(args.owner, args.repo, args.path);
@@ -1859,6 +1937,21 @@
         return;
       }
 
+      // Direct keyless Wikimedia Commons image search (works in both Local Core and Gemma 4 modes!)
+      const imgQueryMatch = !attached && clean.match(/^(?:find|show|get|search)(?:\s+me)?\s+(?:a\s+|an\s+)?(?:pic|picture|photo|image|pictures|photos|images)\s+(?:of|for)\s+(.+)/i);
+      if (imgQueryMatch && !state.apiKey) {
+        const q = imgQueryMatch[1].replace(/[?.!]+$/, '').trim();
+        const res = await searchWikimediaImages(q);
+        appendToolTrace('search_images', { query: q }, res.ok ? `${res.count} found` : res.error);
+        const msg = res.ok
+          ? `Found ${res.count} photo${res.count === 1 ? '' : 's'} for "${q}", ${state.userTitle}.`
+          : `I couldn't find images for "${q}" (${res.error}).`;
+        appendMessage('jarvis', msg);
+        setAgentMode('standby');
+        speak(msg);
+        return;
+      }
+
       // Direct public GitHub lookup works even without a Gemini API key
       const ghDirect = !attached && clean.match(/github(?:\s+repo)?\s+([a-zA-Z0-9_.-]+\/[a-zA-Z0-9_.-]+)/i);
       if (!state.apiKey && ghDirect) {
@@ -1933,11 +2026,25 @@
       recognition.interimResults = false;
       recognition.maxAlternatives = 1;
       recognition.onresult = (e) => {
-        const transcript = e.results?.[0]?.[0]?.transcript;
-        if (transcript) {
-          $('cmdInput').value = '';
-          processCommand(transcript);
+        let transcript = e.results?.[0]?.[0]?.transcript || '';
+        if (!transcript) return;
+        if (state.alwaysOn && state.wakeWordEnabled && state.wakeWord) {
+          const escaped = state.wakeWord.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+          const re = new RegExp(`\\b${escaped}\\b[,\\s]*`, 'i');
+          if (!re.test(transcript)) {
+            showToast(`Ignored (waiting for "${state.wakeWord}")`);
+            return;
+          }
+          transcript = transcript.replace(re, '').trim();
+          if (!transcript) {
+            const ack = `Yes, ${state.userTitle}?`;
+            appendMessage('jarvis', ack);
+            speak(ack);
+            return;
+          }
         }
+        $('cmdInput').value = '';
+        processCommand(transcript);
       };
       recognition.onerror = () => {
         setAgentMode('standby');
@@ -2580,8 +2687,11 @@
       $('thinkingToggle').checked = !!state.thinkingHigh;
       $('webSearchToggle').checked = !!state.webSearchEnabled;
       $('contWindowToggle').checked = !!state.contWindowEnabled;
+      $('wakeWordToggle').checked = !!state.wakeWordEnabled;
+      $('wakeWordInput').value = state.wakeWord;
       $('githubTokenInput').value = state.githubToken;
       $('blenderBridgeInput').value = state.blenderBridgeUrl;
+      $('blenderTokenInput').value = state.blenderBridgeToken;
       checkStorageNote();
       $('apiKeyInput').value = state.apiKey;
       $('webhookInput').value = state.webhookUrl;
@@ -2656,9 +2766,12 @@
       state.thinkingHigh = $('thinkingToggle').checked;
       state.webSearchEnabled = $('webSearchToggle').checked;
       state.contWindowEnabled = $('contWindowToggle').checked;
+      state.wakeWordEnabled = $('wakeWordToggle').checked;
+      state.wakeWord = ($('wakeWordInput').value.trim().toLowerCase() || 'jarvis');
       state.githubToken = $('githubTokenInput').value.trim();
       const rawBridge = $('blenderBridgeInput').value.trim();
       state.blenderBridgeUrl = rawBridge && rawBridge.startsWith('https://') ? rawBridge : '';
+      state.blenderBridgeToken = $('blenderTokenInput').value.trim();
       if (rawBridge && !rawBridge.startsWith('https://')) {
         showToast('Blender Bridge ignored: must start with https://');
       }
@@ -2676,8 +2789,11 @@
       state.voicePitch = parseFloat($('voicePitch').value) || 0.95;
       Store.set('jarvis_web_search', state.webSearchEnabled);
       Store.set('jarvis_cont_window', state.contWindowEnabled);
+      Store.set('jarvis_wake_enabled', state.wakeWordEnabled);
+      Store.set('jarvis_wake_word', state.wakeWord);
       Store.set('jarvis_github_token', state.githubToken);
       Store.set('jarvis_blender_bridge', state.blenderBridgeUrl);
+      Store.set('jarvis_blender_token', state.blenderBridgeToken);
       Store.set('jarvis_gemma_model', state.gemmaModel);
       Store.set('jarvis_thinking_high', state.thinkingHigh);
       Store.set('jarvis_webhook', state.webhookUrl);
