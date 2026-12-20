@@ -1,0 +1,2684 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#03060a" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <link rel="apple-touch-icon" href="./icon.svg" />
+  <title>J.A.R.V.I.S. — Galaxy S22 Ultra Agent</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Orbitron:wght@500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-void: #03060a;
+      --bg-panel: rgba(8, 18, 30, 0.78);
+      --border-hud: rgba(0, 229, 255, 0.22);
+      --cyan: #00e5ff;
+      --cyan-dim: rgba(0, 229, 255, 0.14);
+      --amber: #ffab00;
+      --emerald: #00e676;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg-void);
+      color: #e2f6ff;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      overflow-x: hidden;
+      min-height: 100vh;
+    }
+    .font-hud { font-family: 'Orbitron', 'Inter', sans-serif; letter-spacing: 0.1em; }
+    .font-mono-hud { font-family: 'JetBrains Mono', monospace; }
+    .hud-grid {
+      background-image:
+        radial-gradient(circle at 50% 0%, rgba(0, 229, 255, 0.08) 0%, transparent 55%),
+        linear-gradient(rgba(0, 229, 255, 0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0, 229, 255, 0.03) 1px, transparent 1px);
+      background-size: 100% 100%, 28px 28px, 28px 28px;
+    }
+    .hud-panel {
+      background: var(--bg-panel);
+      border: 1px solid var(--border-hud);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      box-shadow: inset 0 0 24px rgba(0, 229, 255, 0.04);
+    }
+    .glow-text {
+      text-shadow: 0 0 12px rgba(0, 229, 255, 0.55);
+    }
+    .glow-border {
+      box-shadow: 0 0 18px rgba(0, 229, 255, 0.18), inset 0 0 12px rgba(0, 229, 255, 0.08);
+    }
+    .msg-scroll::-webkit-scrollbar { width: 4px; }
+    .msg-scroll::-webkit-scrollbar-track { background: transparent; }
+    .msg-scroll::-webkit-scrollbar-thumb { background: rgba(0, 229, 255, 0.25); border-radius: 999px; }
+    @keyframes pulseDot {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(0.85); }
+    }
+    .status-pulse { animation: pulseDot 1.8s ease-in-out infinite; }
+    .tab-active {
+      color: #00e5ff;
+      background: rgba(0, 229, 255, 0.12);
+      border-color: rgba(0, 229, 255, 0.45);
+    }
+  </style>
+</head>
+<body class="hud-grid flex flex-col min-h-screen">
+
+  <!-- Code Black Lockdown Overlay (AbuZar Protocol) -->
+  <div id="codeBlackOverlay" class="fixed inset-0 z-[100] hidden flex-col items-center justify-center bg-[#090203] text-red-500 p-6 select-none">
+    <button id="cbUnlockZone" type="button" aria-label="Override unlock corner" class="fixed top-0 right-0 w-24 h-24 opacity-0 cursor-pointer" title="4-tap override"></button>
+    <div class="w-16 h-16 rounded-full border-2 border-red-500/80 flex items-center justify-center mb-4 animate-pulse shadow-[0_0_30px_rgba(239,68,68,0.45)]">
+      <i data-lucide="shield-alert" class="w-8 h-8"></i>
+    </div>
+    <h2 class="font-hud text-xl sm:text-2xl font-bold tracking-[0.2em] text-red-400 text-center">CODE BLACK</h2>
+    <p class="font-mono-hud text-xs text-red-300/80 mt-2 text-center">LOCKDOWN PROTOCOL ACTIVE · INPUT SUSPENDED</p>
+    <p class="font-mono-hud text-[10px] text-red-400/60 mt-4 text-center">4-tap top-right corner or enter override phrase</p>
+    <form id="cbUnlockForm" class="mt-5 flex gap-2 w-full max-w-xs">
+      <input id="cbOverrideInput" type="password" placeholder="Override phrase..." autocomplete="off"
+        class="flex-1 bg-black/80 border border-red-500/50 rounded-xl px-3 py-2 text-xs text-red-100 placeholder-red-400/40 focus:outline-none focus:border-red-400" />
+      <button type="submit" class="px-3 py-2 rounded-xl bg-red-600 hover:bg-red-500 text-white text-xs font-semibold">UNLOCK</button>
+    </form>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full hud-panel border border-cyan-400/50 text-xs font-medium text-cyan-100 opacity-0 pointer-events-none transition-all duration-300 translate-y-[-8px] max-w-[90vw] text-center"></div>
+
+  <!-- Top Header -->
+  <header class="w-full max-w-5xl mx-auto px-4 pt-3 pb-2 flex items-center justify-between border-b border-cyan-500/15">
+    <div class="flex items-center gap-2.5 min-w-0">
+      <div class="w-8 h-8 rounded-full border border-cyan-400/60 bg-cyan-500/10 flex items-center justify-center shrink-0 glow-border">
+        <i data-lucide="cpu" class="w-4 h-4 text-cyan-300"></i>
+      </div>
+      <div class="min-w-0">
+        <h1 class="font-hud text-sm font-semibold text-cyan-300 glow-text leading-none truncate">J.A.R.V.I.S.</h1>
+        <p class="font-mono-hud text-[10px] text-cyan-200/60 mt-1 flex items-center gap-1.5 truncate">
+          <span id="headerDot" class="w-1.5 h-1.5 rounded-full bg-emerald-400 status-pulse shrink-0"></span>
+          <span id="headerStatus">S22 ULTRA · STANDBY</span>
+        </p>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-1.5 shrink-0">
+      <button id="soundToggle" type="button" title="Toggle Voice & Audio" class="p-2 rounded-lg border border-cyan-500/20 hover:border-cyan-400/50 hover:bg-cyan-500/10 text-cyan-200 transition">
+        <i data-lucide="volume-2" class="w-4 h-4"></i>
+      </button>
+      <button id="settingsBtn" type="button" title="API & Voice Settings" class="p-2 rounded-lg border border-cyan-500/20 hover:border-cyan-400/50 hover:bg-cyan-500/10 text-cyan-200 transition">
+        <i data-lucide="settings" class="w-4 h-4"></i>
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="flex-1 w-full max-w-5xl mx-auto px-3 sm:px-4 py-3 pb-24 flex flex-col gap-3">
+
+    <!-- VIEW: CORE -->
+    <section id="view-core" class="flex flex-col lg:grid lg:grid-cols-12 gap-3 flex-1">
+      <!-- Left / Top: Arc Reactor Stage -->
+      <div class="lg:col-span-5 hud-panel rounded-2xl p-4 flex flex-col items-center justify-between relative overflow-hidden">
+        <div class="w-full flex items-center justify-between gap-2 text-[10px] font-mono-hud text-cyan-300/70">
+          <span id="engineBadge" class="px-2 py-0.5 rounded-full border border-cyan-400/30 bg-cyan-500/10 truncate">LOCAL CORE</span>
+          <button id="alwaysOnPill" type="button" class="px-2 py-0.5 rounded-full border border-cyan-500/25 bg-slate-950/60 text-cyan-200/70 hover:border-cyan-400/50 transition shrink-0">AUTO: OFF</button>
+          <span id="liveClock" class="shrink-0">--:--:--</span>
+        </div>
+
+        <button id="reactorBtn" type="button" aria-label="Activate Voice Input" class="relative my-2 flex items-center justify-center focus:outline-none group">
+          <canvas id="reactorCanvas" width="240" height="240" class="w-44 h-44 sm:w-52 sm:h-52 cursor-pointer transition-transform duration-300 group-active:scale-95"></canvas>
+          <div class="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+            <span id="stateLabel" class="font-hud text-[11px] font-semibold text-cyan-200 tracking-widest">ONLINE</span>
+            <span id="stateSub" class="text-[10px] text-cyan-200/60 mt-0.5">Tap to speak</span>
+          </div>
+        </button>
+
+        <div class="w-full grid grid-cols-3 gap-2 pt-2 border-t border-cyan-500/15 text-center font-mono-hud">
+          <div>
+            <div class="text-[9px] text-cyan-200/50">BATTERY</div>
+            <div id="statBattery" class="text-xs text-cyan-200 font-medium">--%</div>
+          </div>
+          <div>
+            <div class="text-[9px] text-cyan-200/50">LINK</div>
+            <div id="statNetwork" class="text-xs text-emerald-300 font-medium">ONLINE</div>
+          </div>
+          <div>
+            <div class="text-[9px] text-cyan-200/50">MEM</div>
+            <div id="statMemCount" class="text-xs text-cyan-200 font-medium">0 items</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right / Bottom: Conversation & Command Input -->
+      <div class="lg:col-span-7 hud-panel rounded-2xl p-3 sm:p-4 flex flex-col min-h-[340px] lg:min-h-[460px]">
+        <div class="flex items-center justify-between pb-2 mb-2 border-b border-cyan-500/15">
+          <span class="font-hud text-[11px] text-cyan-300/90 flex items-center gap-1.5">
+            <i data-lucide="terminal" class="w-3.5 h-3.5"></i> COMMAND STREAM
+          </span>
+          <button id="clearChatBtn" type="button" class="text-[10px] font-mono-hud text-cyan-200/50 hover:text-cyan-200 transition">CLEAR</button>
+        </div>
+
+        <div id="chatLog" class="flex-1 overflow-y-auto msg-scroll space-y-2.5 pr-1 max-h-[300px] sm:max-h-[340px]"></div>
+
+        <!-- Quick Command Chips -->
+        <div class="flex gap-1.5 overflow-x-auto py-2 mt-1 no-scrollbar">
+          <button type="button" data-cmd="Give me a system status report" class="quick-chip shrink-0 px-2.5 py-1 rounded-full text-[11px] border border-cyan-500/25 bg-cyan-500/5 hover:bg-cyan-500/15 text-cyan-200 transition">System status</button>
+          <button type="button" data-cmd="Set a timer for 2 minutes" class="quick-chip shrink-0 px-2.5 py-1 rounded-full text-[11px] border border-cyan-500/25 bg-cyan-500/5 hover:bg-cyan-500/15 text-cyan-200 transition">2m timer</button>
+          <button type="button" data-cmd="Remember to check S22 battery optimization" class="quick-chip shrink-0 px-2.5 py-1 rounded-full text-[11px] border border-cyan-500/25 bg-cyan-500/5 hover:bg-cyan-500/15 text-cyan-200 transition">Save note</button>
+          <button type="button" data-cmd="What time is it?" class="quick-chip shrink-0 px-2.5 py-1 rounded-full text-[11px] border border-cyan-500/25 bg-cyan-500/5 hover:bg-cyan-500/15 text-cyan-200 transition">Time & date</button>
+          <button type="button" data-cmd="Calculate 18% tip on 84" class="quick-chip shrink-0 px-2.5 py-1 rounded-full text-[11px] border border-cyan-500/25 bg-cyan-500/5 hover:bg-cyan-500/15 text-cyan-200 transition">Quick math</button>
+          <button type="button" data-cmd="Search the web for latest Blender LTS release" class="quick-chip shrink-0 px-2.5 py-1 rounded-full text-[11px] border border-cyan-500/25 bg-cyan-500/5 hover:bg-cyan-500/15 text-cyan-200 transition">Web search</button>
+          <button type="button" data-cmd="Look up GitHub repo blender/blender" class="quick-chip shrink-0 px-2.5 py-1 rounded-full text-[11px] border border-cyan-500/25 bg-cyan-500/5 hover:bg-cyan-500/15 text-cyan-200 transition">GitHub</button>
+          <button type="button" data-cmd="Generate a Blender Python script for a glowing cyan arc reactor ring" class="quick-chip shrink-0 px-2.5 py-1 rounded-full text-[11px] border border-cyan-500/25 bg-cyan-500/5 hover:bg-cyan-500/15 text-cyan-200 transition">Blender bpy</button>
+        </div>
+
+        <!-- Pending Image Preview (Gemma 4 Vision) -->
+        <div id="imgPreviewBar" class="hidden items-center gap-2 px-2 py-1.5 mb-1 rounded-xl bg-slate-950/80 border border-cyan-500/30">
+          <img id="imgPreviewThumb" alt="Attached image" class="w-9 h-9 rounded-lg object-cover border border-cyan-400/40 shrink-0" />
+          <span id="imgPreviewName" class="text-[11px] font-mono-hud text-cyan-200/80 truncate flex-1">image.jpg</span>
+          <button id="clearImgBtn" type="button" title="Remove image" class="text-cyan-200/50 hover:text-amber-300 p-1 shrink-0">
+            <i data-lucide="x" class="w-3.5 h-3.5"></i>
+          </button>
+        </div>
+
+        <!-- Input Form -->
+        <form id="cmdForm" class="flex items-center gap-1.5 sm:gap-2 pt-2 border-t border-cyan-500/15">
+          <button id="micBtn" type="button" title="Voice Input" class="p-2.5 rounded-xl border border-cyan-400/40 bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-300 transition shrink-0">
+            <i data-lucide="mic" class="w-4 h-4"></i>
+          </button>
+          <input id="imgFileInput" type="file" accept="image/*" class="hidden" />
+          <button id="imgBtn" type="button" title="Attach Photo for Gemma 4 Vision" class="p-2.5 rounded-xl border border-cyan-500/30 bg-cyan-500/5 hover:bg-cyan-500/15 text-cyan-200 transition shrink-0">
+            <i data-lucide="camera" class="w-4 h-4"></i>
+          </button>
+          <input id="cmdInput" type="text" placeholder="Ask Jarvis, attach a photo, or command..." autocomplete="off"
+            class="flex-1 min-w-0 bg-slate-950/70 border border-cyan-500/25 focus:border-cyan-400 rounded-xl px-3 py-2.5 text-sm text-cyan-50 placeholder-cyan-200/35 focus:outline-none transition" />
+          <button type="submit" title="Send Command" class="p-2.5 rounded-xl bg-cyan-400/90 hover:bg-cyan-300 text-slate-950 font-semibold transition shrink-0">
+            <i data-lucide="send" class="w-4 h-4"></i>
+          </button>
+        </form>
+      </div>
+    </section>
+
+    <!-- VIEW: MEMORY -->
+    <section id="view-memory" class="hidden flex-col gap-3">
+      <div class="hud-panel rounded-2xl p-4 space-y-3">
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <h2 class="font-hud text-sm text-cyan-300">SMART MEMORY ENGINE</h2>
+            <p class="text-xs text-cyan-200/60 mt-0.5">Hybrid BM25 + entity + recency recall with IndexedDB storage. Pinned memories always load into Gemma 4.</p>
+          </div>
+          <span id="memBadge" class="font-mono-hud text-xs px-2 py-1 rounded-lg bg-cyan-500/10 border border-cyan-500/30 text-cyan-200 shrink-0">0</span>
+        </div>
+
+        <form id="memForm" class="flex flex-col sm:flex-row gap-2">
+          <select id="memCatSelect" class="bg-slate-950/80 border border-cyan-500/25 rounded-xl px-2.5 py-2 text-xs text-cyan-100 focus:outline-none focus:border-cyan-400 shrink-0">
+            <option value="fact">Fact</option>
+            <option value="preference">Preference</option>
+            <option value="project">Project</option>
+            <option value="task">Task</option>
+          </select>
+          <input id="memInput" type="text" placeholder="Add a fact, preference, project, or directive..."
+            class="flex-1 min-w-0 bg-slate-950/70 border border-cyan-500/25 focus:border-cyan-400 rounded-xl px-3 py-2 text-sm text-cyan-50 placeholder-cyan-200/35 focus:outline-none" />
+          <button type="submit" class="px-4 py-2 rounded-xl bg-cyan-400/90 hover:bg-cyan-300 text-slate-950 text-xs font-semibold transition shrink-0">Save</button>
+        </form>
+
+        <div class="flex flex-wrap items-center gap-2 pt-1 border-t border-cyan-500/15">
+          <input id="memSearchInput" type="text" placeholder="Search / test recall..."
+            class="flex-1 min-w-[160px] bg-slate-950/70 border border-cyan-500/20 focus:border-cyan-400 rounded-xl px-3 py-1.5 text-xs text-cyan-50 placeholder-cyan-200/35 focus:outline-none" />
+          <select id="memFilterCat" class="bg-slate-950/80 border border-cyan-500/20 rounded-xl px-2.5 py-1.5 text-xs text-cyan-200 focus:outline-none">
+            <option value="all">All types</option>
+            <option value="pinned">Pinned</option>
+            <option value="fact">Facts</option>
+            <option value="preference">Preferences</option>
+            <option value="project">Projects</option>
+            <option value="task">Tasks</option>
+          </select>
+          <button id="exportMemBtn" type="button" class="px-2.5 py-1.5 rounded-xl border border-cyan-500/25 bg-cyan-500/5 hover:bg-cyan-500/15 text-[11px] text-cyan-200 transition">Export</button>
+          <input id="importMemFile" type="file" accept="application/json,.json" class="hidden" />
+          <button id="importMemBtn" type="button" class="px-2.5 py-1.5 rounded-xl border border-cyan-500/25 bg-cyan-500/5 hover:bg-cyan-500/15 text-[11px] text-cyan-200 transition">Import</button>
+        </div>
+
+        <div id="memEngineStatus" class="text-[10px] font-mono-hud text-cyan-200/50"></div>
+        <div id="memList" class="space-y-2"></div>
+      </div>
+    </section>
+
+    <!-- VIEW: TOOLS -->
+    <section id="view-tools" class="hidden flex-col gap-3">
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <!-- Active Timer Card -->
+        <div class="hud-panel rounded-2xl p-4">
+          <h2 class="font-hud text-sm text-cyan-300 flex items-center gap-2">
+            <i data-lucide="timer" class="w-4 h-4"></i> PRECISION TIMER
+          </h2>
+          <div class="my-4 text-center">
+            <div id="timerDisplay" class="font-mono-hud text-4xl font-semibold text-cyan-200 glow-text">00:00</div>
+            <p id="timerStatus" class="text-xs text-cyan-200/55 mt-1">No active countdown</p>
+          </div>
+          <div class="grid grid-cols-4 gap-2">
+            <button type="button" data-timer="60" class="timer-preset py-2 rounded-xl border border-cyan-500/30 bg-cyan-500/10 hover:bg-cyan-500/20 text-xs font-mono-hud text-cyan-200">1m</button>
+            <button type="button" data-timer="300" class="timer-preset py-2 rounded-xl border border-cyan-500/30 bg-cyan-500/10 hover:bg-cyan-500/20 text-xs font-mono-hud text-cyan-200">5m</button>
+            <button type="button" data-timer="900" class="timer-preset py-2 rounded-xl border border-cyan-500/30 bg-cyan-500/10 hover:bg-cyan-500/20 text-xs font-mono-hud text-cyan-200">15m</button>
+            <button type="button" id="cancelTimerBtn" class="py-2 rounded-xl border border-amber-500/30 bg-amber-500/10 hover:bg-amber-500/20 text-xs font-mono-hud text-amber-300">STOP</button>
+          </div>
+        </div>
+
+        <!-- Device Telemetry -->
+        <div class="hud-panel rounded-2xl p-4">
+          <h2 class="font-hud text-sm text-cyan-300 flex items-center gap-2 mb-3">
+            <i data-lucide="smartphone" class="w-4 h-4"></i> DEVICE TELEMETRY
+          </h2>
+          <div class="space-y-2.5 text-xs font-mono-hud">
+            <div class="flex justify-between border-b border-cyan-500/10 pb-1.5">
+              <span class="text-cyan-200/60">VIEWPORT</span>
+              <span id="telViewport" class="text-cyan-100">--</span>
+            </div>
+            <div class="flex justify-between border-b border-cyan-500/10 pb-1.5">
+              <span class="text-cyan-200/60">POWER</span>
+              <span id="telBattery" class="text-cyan-100">Reading...</span>
+            </div>
+            <div class="flex justify-between border-b border-cyan-500/10 pb-1.5">
+              <span class="text-cyan-200/60">CONNECTIVITY</span>
+              <span id="telOnline" class="text-emerald-300">ONLINE</span>
+            </div>
+            <div class="flex justify-between border-b border-cyan-500/10 pb-1.5">
+              <span class="text-cyan-200/60">SPEECH INPUT</span>
+              <span id="telSpeech" class="text-cyan-100">Checking...</span>
+            </div>
+            <div class="flex justify-between">
+              <span class="text-cyan-200/60">TIMEZONE</span>
+              <span id="telTz" class="text-cyan-100">--</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Blender Script Vault -->
+      <div class="hud-panel rounded-2xl p-4">
+        <div class="flex items-center justify-between mb-2">
+          <h3 class="font-hud text-xs text-cyan-300 flex items-center gap-1.5">
+            <i data-lucide="box" class="w-4 h-4"></i> BLENDER SCRIPT VAULT (.PY)
+          </h3>
+          <span id="blenderCount" class="font-mono-hud text-[10px] text-cyan-200/60">0 scripts</span>
+        </div>
+        <div id="blenderVaultList" class="space-y-2 text-xs"></div>
+      </div>
+
+      <!-- Briefing / Export -->
+      <div class="hud-panel rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h3 class="font-hud text-xs text-cyan-300">MORNING BRIEFING SNAPSHOT</h3>
+          <p class="text-xs text-cyan-200/60 mt-1">Copy your current date, memory items, and system status to share with Tasker or Notes.</p>
+        </div>
+        <button id="copyBriefingBtn" type="button" class="px-4 py-2 rounded-xl border border-cyan-400/50 bg-cyan-500/15 hover:bg-cyan-500/25 text-xs font-medium text-cyan-200 transition shrink-0">
+          Copy Briefing
+        </button>
+      </div>
+    </section>
+
+    <!-- VIEW: DEPLOY TO S22 ULTRA -->
+    <section id="view-deploy" class="hidden flex-col gap-3">
+      <!-- GitHub Self-Upgrade Panel -->
+      <div class="hud-panel rounded-2xl p-4 space-y-3 border border-cyan-400/35">
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <h2 class="font-hud text-sm text-cyan-300 flex items-center gap-1.5">
+              <i data-lucide="git-branch" class="w-4 h-4"></i> GITHUB SELF-UPGRADE
+            </h2>
+            <p class="text-xs text-cyan-200/60 mt-0.5">Track your own repo for newer builds, or pull <code class="text-cyan-300">SOUL.md</code> persona upgrades and memory packs live.</p>
+          </div>
+          <span id="upgradeStatusBadge" class="font-mono-hud text-[10px] px-2 py-0.5 rounded-full border border-cyan-500/30 bg-cyan-500/10 text-cyan-200 shrink-0">IDLE</span>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+          <input id="upgradeRepoInput" type="text" placeholder="owner/repo (e.g. you/jarvis-s22)"
+            class="sm:col-span-2 bg-slate-950/70 border border-cyan-500/25 rounded-xl px-3 py-2 text-xs text-cyan-50 placeholder-cyan-200/35 focus:outline-none focus:border-cyan-400" />
+          <input id="upgradePathInput" type="text" placeholder="jarvis_s22.html"
+            class="bg-slate-950/70 border border-cyan-500/25 rounded-xl px-3 py-2 text-xs text-cyan-50 placeholder-cyan-200/35 focus:outline-none focus:border-cyan-400" />
+        </div>
+
+        <div class="flex flex-wrap gap-2">
+          <button id="checkUpgradeBtn" type="button" class="px-3 py-1.5 rounded-xl bg-cyan-400/90 hover:bg-cyan-300 text-slate-950 text-xs font-semibold transition">Check Repo Updates</button>
+          <button id="pullJarvisSoulBtn" type="button" class="px-3 py-1.5 rounded-xl border border-cyan-400/40 bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-200 text-xs font-medium transition">Pull JARVIS SOUL.md</button>
+          <button id="syncMemToGhBtn" type="button" class="px-3 py-1.5 rounded-xl border border-emerald-400/40 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 text-xs font-medium transition">Push Memories to GitHub</button>
+        </div>
+
+        <div id="upgradeOutput" class="hidden p-3 rounded-xl bg-slate-950/75 border border-cyan-500/20 text-xs text-cyan-100 space-y-2"></div>
+
+        <div class="pt-2 border-t border-cyan-500/15">
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="font-mono-hud text-[10px] text-cyan-200/70">ACTIVE SOUL / PERSONA OVERLAY</span>
+            <button id="resetSoulBtn" type="button" class="text-[10px] font-mono-hud text-amber-300/80 hover:text-amber-300 transition">RESET</button>
+          </div>
+          <div id="activeSoulReadout" class="text-xs text-cyan-200/70 font-mono-hud truncate">Default JARVIS persona</div>
+        </div>
+      </div>
+      <div class="hud-panel rounded-2xl p-4">
+        <div class="flex items-center justify-between mb-3">
+          <div>
+            <h2 class="font-hud text-sm text-cyan-300">GALAXY S22 ULTRA DEPLOYMENT</h2>
+            <p class="text-xs text-cyan-200/60 mt-0.5">Turn this agent into a real, always-ready assistant on your phone.</p>
+          </div>
+          <span id="deployProgress" class="font-mono-hud text-xs text-cyan-300">0/4</span>
+        </div>
+
+        <div id="deployChecklist" class="space-y-2.5"></div>
+      </div>
+
+      <div class="hud-panel rounded-2xl p-4">
+        <h3 class="font-hud text-xs text-cyan-300 mb-2">RECOMMENDED S22 ULTRA STACK</h3>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
+          <div class="p-3 rounded-xl bg-slate-950/60 border border-cyan-500/15">
+            <div class="font-semibold text-cyan-200">1. Gemma 4 Brain</div>
+            <p class="text-cyan-200/65 mt-1">Cloud: <code class="text-cyan-300">gemma-4-26b-a4b-it</code> or <code class="text-cyan-300">gemma-4-31b-it</code> via Gemini API. Offline on S22 Ultra: Gemma 4 E2B (8GB) or E4B (12GB) via Off Grid or AI Edge Gallery.</p>
+          </div>
+          <div class="p-3 rounded-xl bg-slate-950/60 border border-cyan-500/15">
+            <div class="font-semibold text-cyan-200">2. Hands (OS Control)</div>
+            <p class="text-cyan-200/65 mt-1">Tasker + Samsung Modes &amp; Routines to toggle Wi-Fi, read texts, control smart home, and trigger routines.</p>
+          </div>
+          <div class="p-3 rounded-xl bg-slate-950/60 border border-cyan-500/15">
+            <div class="font-semibold text-cyan-200">3. AbuZar Protocols</div>
+            <p class="text-cyan-200/65 mt-1">Active in this HUD: 7.5s continuation window, Always-On toggle, and Code Black lockdown (4-tap top-right or "override alpha"). Native Android repo: <a href="https://github.com/AbuZar-Ansarii/Jarvis" target="_blank" rel="noopener noreferrer" class="text-cyan-300 underline">AbuZar-Ansarii/Jarvis</a>.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Bottom Navigation Bar -->
+  <nav class="fixed bottom-0 left-0 right-0 z-40 bg-[#03060a]/95 border-t border-cyan-500/20 backdrop-blur-md">
+    <div class="max-w-lg mx-auto px-3 py-2 grid grid-cols-4 gap-1.5">
+      <button type="button" data-tab="core" class="nav-btn tab-active flex flex-col items-center gap-0.5 py-1.5 rounded-xl border border-transparent text-cyan-200/60 transition">
+        <i data-lucide="orbit" class="w-4 h-4"></i>
+        <span class="text-[10px] font-medium">Core</span>
+      </button>
+      <button type="button" data-tab="memory" class="nav-btn flex flex-col items-center gap-0.5 py-1.5 rounded-xl border border-transparent text-cyan-200/60 transition">
+        <i data-lucide="database" class="w-4 h-4"></i>
+        <span class="text-[10px] font-medium">Memory</span>
+      </button>
+      <button type="button" data-tab="tools" class="nav-btn flex flex-col items-center gap-0.5 py-1.5 rounded-xl border border-transparent text-cyan-200/60 transition">
+        <i data-lucide="sliders" class="w-4 h-4"></i>
+        <span class="text-[10px] font-medium">Tools</span>
+      </button>
+      <button type="button" data-tab="deploy" class="nav-btn flex flex-col items-center gap-0.5 py-1.5 rounded-xl border border-transparent text-cyan-200/60 transition">
+        <i data-lucide="rocket" class="w-4 h-4"></i>
+        <span class="text-[10px] font-medium">Deploy</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- Settings Modal -->
+  <div id="settingsModal" class="fixed inset-0 z-50 hidden items-start sm:items-center justify-center bg-black/80 backdrop-blur-sm p-3 sm:p-4 overflow-y-auto">
+    <div class="hud-panel rounded-2xl w-full max-w-md max-h-[82vh] flex flex-col border border-cyan-400/40 relative overflow-hidden my-auto">
+      <div class="flex items-center justify-between gap-2 px-4 py-3 border-b border-cyan-500/20 shrink-0 bg-[#071320]/95">
+        <button id="backSettingsBtn" type="button" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-cyan-500/30 bg-cyan-500/10 hover:bg-cyan-500/20 text-xs font-medium text-cyan-200 transition shrink-0">
+          <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i> Back
+        </button>
+        <h2 class="font-hud text-xs sm:text-sm text-cyan-300 truncate">SETTINGS</h2>
+        <button id="closeSettingsBtn" type="button" aria-label="Close settings" class="p-1.5 rounded-lg text-cyan-200/70 hover:text-cyan-100 hover:bg-cyan-500/10 transition shrink-0">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="flex-1 overflow-y-auto msg-scroll px-4 py-3 space-y-4">
+        <div>
+          <label for="gemmaModelSelect" class="block text-xs font-medium text-cyan-200 mb-1">Gemma 4 Brain Model</label>
+          <select id="gemmaModelSelect" class="w-full bg-slate-950/80 border border-cyan-500/30 rounded-xl px-3 py-2 text-sm text-cyan-50 focus:outline-none focus:border-cyan-400">
+            <option value="gemma-4-26b-a4b-it">Gemma 4 26B A4B (MoE · Fast)</option>
+            <option value="gemma-4-31b-it">Gemma 4 31B (Dense · Max Reasoning)</option>
+          </select>
+          <p class="text-[10px] text-cyan-200/50 mt-1">Hosted via the Gemini API (256K context, free tier available).</p>
+        </div>
+
+        <label class="flex items-center justify-between gap-3 p-2.5 rounded-xl bg-slate-950/60 border border-cyan-500/20 cursor-pointer">
+          <div>
+            <div class="text-xs font-medium text-cyan-200">Thinking Mode</div>
+            <div class="text-[10px] text-cyan-200/50">Enable high-depth reasoning for complex prompts</div>
+          </div>
+          <input id="thinkingToggle" type="checkbox" class="accent-cyan-400 w-4 h-4 shrink-0" />
+        </label>
+
+        <div>
+          <label for="apiKeyInput" class="block text-xs font-medium text-cyan-200 mb-1">Gemini API Key (for Gemma 4)</label>
+          <input id="apiKeyInput" type="password" placeholder="AIza..." class="w-full bg-slate-950/80 border border-cyan-500/30 rounded-xl px-3 py-2 text-sm text-cyan-50 placeholder-cyan-200/30 focus:outline-none focus:border-cyan-400" />
+          <p id="storageStatusNote" class="text-[10px] text-cyan-200/50 mt-1">Stored locally in your browser. Leave blank to run in fast Local Core mode.</p>
+          <button id="downloadAppBtn" type="button" class="mt-2 w-full py-1.5 rounded-lg border border-cyan-500/30 bg-cyan-500/10 hover:bg-cyan-500/20 text-[11px] font-medium text-cyan-200 transition">
+            Download Standalone App for S22 Ultra (.html)
+          </button>
+        </div>
+
+        <label class="flex items-center justify-between gap-3 p-2.5 rounded-xl bg-slate-950/60 border border-cyan-500/20 cursor-pointer">
+          <div>
+            <div class="text-xs font-medium text-cyan-200">Live Web Grounding</div>
+            <div class="text-[10px] text-cyan-200/50">Allow Gemma 4 to run Google Search lookups</div>
+          </div>
+          <input id="webSearchToggle" type="checkbox" class="accent-cyan-400 w-4 h-4 shrink-0" />
+        </label>
+
+        <label class="flex items-center justify-between gap-3 p-2.5 rounded-xl bg-slate-950/60 border border-cyan-500/20 cursor-pointer">
+          <div>
+            <div class="text-xs font-medium text-cyan-200">AbuZar 7.5s Continuation Window</div>
+            <div class="text-[10px] text-cyan-200/50">Re-open mic for 7.5s after replying for hands-free follow-ups</div>
+          </div>
+          <input id="contWindowToggle" type="checkbox" class="accent-cyan-400 w-4 h-4 shrink-0" />
+        </label>
+
+        <div>
+          <label for="githubTokenInput" class="block text-xs font-medium text-cyan-200 mb-1">GitHub Token (Optional PAT)</label>
+          <input id="githubTokenInput" type="password" placeholder="ghp_..." class="w-full bg-slate-950/80 border border-cyan-500/30 rounded-xl px-3 py-2 text-sm text-cyan-50 placeholder-cyan-200/30 focus:outline-none focus:border-cyan-400" />
+          <p class="text-[10px] text-cyan-200/50 mt-1">Public GitHub repos work without a token. Add one for private repos or creating issues.</p>
+        </div>
+
+        <div>
+          <label for="blenderBridgeInput" class="block text-xs font-medium text-cyan-200 mb-1">Blender Bridge URL (Optional HTTPS)</label>
+          <input id="blenderBridgeInput" type="url" placeholder="https://your-tunnel.example.com/blender" class="w-full bg-slate-950/80 border border-cyan-500/30 rounded-xl px-3 py-2 text-sm text-cyan-50 placeholder-cyan-200/30 focus:outline-none focus:border-cyan-400" />
+          <p class="text-[10px] text-cyan-200/50 mt-1">HTTPS endpoint connected to your PC Blender listener for remote execution.</p>
+        </div>
+
+        <div>
+          <label for="webhookInput" class="block text-xs font-medium text-cyan-200 mb-1">Automation Webhook URL (Optional HTTPS)</label>
+          <input id="webhookInput" type="url" placeholder="https://hook.example.com/jarvis" class="w-full bg-slate-950/80 border border-cyan-500/30 rounded-xl px-3 py-2 text-sm text-cyan-50 placeholder-cyan-200/30 focus:outline-none focus:border-cyan-400" />
+          <p class="text-[10px] text-cyan-200/50 mt-1">Lets Gemma 4 trigger Tasker, Join, or Home Assistant webhooks over HTTPS.</p>
+        </div>
+
+        <div>
+          <label for="personaNameInput" class="block text-xs font-medium text-cyan-200 mb-1">How should JARVIS address you?</label>
+          <input id="personaNameInput" type="text" placeholder="Sir / boss / your name" class="w-full bg-slate-950/80 border border-cyan-500/30 rounded-xl px-3 py-2 text-sm text-cyan-50 placeholder-cyan-200/30 focus:outline-none focus:border-cyan-400" />
+        </div>
+
+        <div class="p-3 rounded-xl bg-slate-950/60 border border-cyan-500/20 space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="font-hud text-[11px] text-cyan-300">VOICE SYNTHESIS</span>
+            <button id="testVoiceBtn" type="button" class="px-2.5 py-1 rounded-lg border border-cyan-400/50 bg-cyan-500/15 hover:bg-cyan-500/25 text-[10px] font-medium text-cyan-200 transition">Test Voice</button>
+          </div>
+          <div>
+            <label for="voiceEngineSelect" class="block text-[11px] font-medium text-cyan-200 mb-1">Voice Engine</label>
+            <select id="voiceEngineSelect" class="w-full bg-slate-950/80 border border-cyan-500/30 rounded-xl px-3 py-2 text-xs text-cyan-50 focus:outline-none focus:border-cyan-400">
+              <option value="gemini">Gemini Neural TTS (uses your API key)</option>
+              <option value="device">Device Voice (Android / Browser TTS)</option>
+            </select>
+          </div>
+          <div>
+            <label for="geminiVoiceSelect" class="block text-[11px] font-medium text-cyan-200 mb-1">Neural Voice Character</label>
+            <select id="geminiVoiceSelect" class="w-full bg-slate-950/80 border border-cyan-500/30 rounded-xl px-3 py-2 text-xs text-cyan-50 focus:outline-none focus:border-cyan-400">
+              <option value="Charon">Charon (Deep, calm — Classic JARVIS)</option>
+              <option value="Orus">Orus (Composed, British-lean baritone)</option>
+              <option value="Fenrir">Fenrir (Crisp, sharp, authoritative)</option>
+              <option value="Puck">Puck (Energetic, conversational)</option>
+              <option value="Kore">Kore (Clear, steady — FRIDAY vibe)</option>
+              <option value="Aoede">Aoede (Warm, refined)</option>
+            </select>
+          </div>
+          <div>
+            <label for="deviceVoiceSelect" class="block text-[11px] font-medium text-cyan-200 mb-1">Device Fallback Voice</label>
+            <select id="deviceVoiceSelect" class="w-full bg-slate-950/80 border border-cyan-500/30 rounded-xl px-3 py-2 text-xs text-cyan-50 focus:outline-none focus:border-cyan-400">
+              <option value="">Auto (Best English voice)</option>
+            </select>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label for="voiceRate" class="block text-[11px] font-medium text-cyan-200 mb-1">Speed: <span id="rateVal">1.0x</span></label>
+              <input id="voiceRate" type="range" min="0.7" max="1.4" step="0.05" value="1.0" class="w-full accent-cyan-400" />
+            </div>
+            <div>
+              <label for="voicePitch" class="block text-[11px] font-medium text-cyan-200 mb-1">Pitch: <span id="pitchVal">0.95</span></label>
+              <input id="voicePitch" type="range" min="0.7" max="1.3" step="0.05" value="0.95" class="w-full accent-cyan-400" />
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+      <div class="flex items-center justify-end gap-2 px-4 py-3 border-t border-cyan-500/20 shrink-0 bg-[#071320]/95">
+        <button id="cancelSettingsBtn" type="button" class="px-4 py-2 rounded-xl border border-cyan-500/30 bg-slate-900/80 hover:bg-cyan-500/10 text-cyan-200 text-xs font-medium transition">Cancel</button>
+        <button id="saveSettingsBtn" type="button" class="px-4 py-2 rounded-xl bg-cyan-400/90 hover:bg-cyan-300 text-slate-950 text-xs font-semibold transition">Save Configuration</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Safe storage wrapper
+    const Store = {
+      get(key, fallback) {
+        try {
+          const val = localStorage.getItem(key);
+          return val !== null ? JSON.parse(val) : fallback;
+        } catch (e) {
+          return fallback;
+        }
+      },
+      set(key, val) {
+        try {
+          localStorage.setItem(key, JSON.stringify(val));
+        } catch (e) {}
+      }
+    };
+
+    // App State
+    const state = {
+      agentMode: 'standby', // standby | listening | thinking | speaking
+      soundOn: Store.get('jarvis_sound', true),
+      apiKey: Store.get('jarvis_api_key', ''),
+      gemmaModel: Store.get('jarvis_gemma_model', 'gemma-4-26b-a4b-it'),
+      thinkingHigh: Store.get('jarvis_thinking_high', false),
+      webSearchEnabled: Store.get('jarvis_web_search', true),
+      alwaysOn: Store.get('jarvis_always_on', false),
+      contWindowEnabled: Store.get('jarvis_cont_window', true),
+      cbTaps: 0,
+      cbTapTimer: null,
+      contTimer: null,
+      githubToken: Store.get('jarvis_github_token', ''),
+      blenderBridgeUrl: Store.get('jarvis_blender_bridge', ''),
+      blenderScripts: Store.get('jarvis_blender_scripts', []),
+      webhookUrl: Store.get('jarvis_webhook', ''),
+      pendingImage: null, // { mimeType, data (base64), name }
+      timerLabel: '',
+      userTitle: Store.get('jarvis_title', 'Sir'),
+      voiceEngine: Store.get('jarvis_voice_engine', 'gemini'),
+      geminiVoice: Store.get('jarvis_gemini_voice', 'Charon'),
+      deviceVoiceName: Store.get('jarvis_device_voice', ''),
+      voiceRate: Store.get('jarvis_rate', 1.0),
+      voicePitch: Store.get('jarvis_pitch', 0.95),
+      memories: Store.get('jarvis_memories', [
+        { id: 'm1', text: 'Primary device: Samsung Galaxy S22 Ultra (AMOLED battery saver active).', category: 'fact', entities: ['Samsung', 'Galaxy', 'S22', 'Ultra'], pinned: true, createdAt: Date.now() - 86400000, lastRecalledAt: Date.now(), recallCount: 2 },
+        { id: 'm2', text: 'Keep voice replies crisp, calm, and concise.', category: 'preference', entities: ['voice'], pinned: true, createdAt: Date.now() - 86400000, lastRecalledAt: Date.now(), recallCount: 3 }
+      ]),
+      memSearch: '',
+      memFilter: 'all',
+      memBackend: 'localStorage',
+      upgradeRepo: Store.get('jarvis_upgrade_repo', ''),
+      upgradePath: Store.get('jarvis_upgrade_path', 'jarvis_s22.html'),
+      installedSha: Store.get('jarvis_installed_sha', ''),
+      soulName: Store.get('jarvis_soul_name', ''),
+      soulPrompt: Store.get('jarvis_soul_prompt', ''),
+      deploySteps: Store.get('jarvis_deploy', {
+        pwa: false,
+        api: false,
+        trigger: false,
+        tasker: false
+      }),
+      history: [],
+      timerEnd: null,
+      timerInterval: null,
+      batteryText: 'Unavailable',
+      batteryShort: '--%'
+    };
+
+    const deployCatalog = [
+      { id: 'pwa', title: 'Pin to S22 Ultra Home Screen', desc: 'Open this HTML file (or host it on GitHub Pages / Netlify) in Chrome or Samsung Internet, tap Menu → Add to Home screen for a full-screen app icon.' },
+      { id: 'api', title: 'Activate Gemma 4 Brain', desc: 'Paste a free Google AI Studio API key in Settings for cloud Gemma 4 (26B A4B or 31B). For offline airplane-mode AI on your S22 Ultra, sideload Google AI Edge Gallery or Off Grid with Gemma 4 E2B (8GB RAM) or E4B (12GB RAM).' },
+      { id: 'trigger', title: 'Bind Side Button or Back-Tap', desc: 'In Samsung Settings → Advanced features → Side button (or Good Lock RegiStar Back-Tap), assign double-press to open your JARVIS shortcut.' },
+      { id: 'tasker', title: 'Wire Android Control with Tasker', desc: 'Pair Tasker + AutoVoice or Modes & Routines for hands-free wake words, reading SMS notifications, smart home toggles, and battery routines.' }
+    ];
+
+    // DOM Helpers
+    const $ = id => document.getElementById(id);
+
+    function showToast(msg) {
+      const t = $('toast');
+      t.textContent = msg;
+      t.style.opacity = '1';
+      t.style.transform = 'translate(-50%, 0)';
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => {
+        t.style.opacity = '0';
+        t.style.transform = 'translate(-50%, -8px)';
+      }, 2600);
+    }
+
+    // Subtle synthesized Web Audio UI tones
+    let audioCtx = null;
+    function playChime(type = 'ping') {
+      if (!state.soundOn) return;
+      try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        if (type === 'listen') {
+          osc.frequency.setValueAtTime(520, now);
+          osc.frequency.exponentialRampToValueAtTime(880, now + 0.12);
+          gain.gain.setValueAtTime(0.06, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+        } else if (type === 'alert') {
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(760, now);
+          osc.frequency.setValueAtTime(1020, now + 0.14);
+          gain.gain.setValueAtTime(0.1, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
+        } else {
+          osc.frequency.setValueAtTime(640, now);
+          osc.frequency.exponentialRampToValueAtTime(480, now + 0.1);
+          gain.gain.setValueAtTime(0.04, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+        }
+        osc.start(now);
+        osc.stop(now + 0.5);
+      } catch (e) {}
+    }
+
+    // Voice engine: Gemini Neural TTS (gemini-3.8-flash-tts) with Android/Browser TTS fallback
+    let activeAudio = null;
+    const sharedAudio = new Audio();
+    sharedAudio.playsInline = true;
+    sharedAudio.preload = 'auto';
+    let audioUnlocked = false;
+    const SILENT_WAV = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
+
+    function unlockAudioPipeline() {
+      if (audioUnlocked) {
+        try { if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume(); } catch (e) {}
+        return;
+      }
+      audioUnlocked = true;
+      try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        const buf = audioCtx.createBuffer(1, 1, 22050);
+        const src = audioCtx.createBufferSource();
+        src.buffer = buf;
+        src.connect(audioCtx.destination);
+        src.start(0);
+      } catch (e) {}
+      try {
+        sharedAudio.src = SILENT_WAV;
+        const p = sharedAudio.play();
+        if (p && p.then) {
+          p.then(() => { sharedAudio.pause(); sharedAudio.currentTime = 0; }).catch(() => { audioUnlocked = false; });
+        }
+      } catch (e) { audioUnlocked = false; }
+      try {
+        if ('speechSynthesis' in window) {
+          window.speechSynthesis.resume();
+          const u = new SpeechSynthesisUtterance(' ');
+          u.volume = 0;
+          window.speechSynthesis.speak(u);
+        }
+      } catch (e) {}
+    }
+
+    // Unlock audio automatically on the user's first tap/click anywhere
+    ['pointerdown', 'touchstart', 'click'].forEach(ev => {
+      document.addEventListener(ev, unlockAudioPipeline, { passive: true, once: false });
+    });
+
+    function afterSpeechEnds() {
+      if (state.agentMode === 'speaking') setAgentMode('standby');
+      if ((state.alwaysOn || state.contWindowEnabled) && recognition && $('codeBlackOverlay').classList.contains('hidden')) {
+        clearTimeout(state.contTimer);
+        $('stateSub').textContent = state.alwaysOn ? 'Always-on active...' : '7.5s follow-up window...';
+        try {
+          setAgentMode('listening');
+          recognition.start();
+        } catch (e) {}
+        if (!state.alwaysOn) {
+          state.contTimer = setTimeout(() => {
+            if (state.agentMode === 'listening' && !state.alwaysOn) {
+              try { recognition.stop(); } catch (e) {}
+              setAgentMode('standby');
+            }
+          }, 7500);
+        }
+      }
+    }
+
+    function pcm16ToWavUrl(base64Pcm, sampleRate = 24000) {
+      const bin = atob(base64Pcm);
+      const len = bin.length;
+      const buf = new ArrayBuffer(44 + len);
+      const view = new DataView(buf);
+      const writeStr = (o, s) => { for (let i = 0; i < s.length; i++) view.setUint8(o + i, s.charCodeAt(i)); };
+      writeStr(0, 'RIFF');
+      view.setUint32(4, 36 + len, true);
+      writeStr(8, 'WAVE');
+      writeStr(12, 'fmt ');
+      view.setUint32(16, 16, true);
+      view.setUint16(20, 1, true);
+      view.setUint16(22, 1, true);
+      view.setUint32(24, sampleRate, true);
+      view.setUint32(28, sampleRate * 2, true);
+      view.setUint16(32, 2, true);
+      view.setUint16(34, 16, true);
+      writeStr(36, 'data');
+      view.setUint32(40, len, true);
+      const bytes = new Uint8Array(buf, 44);
+      for (let i = 0; i < len; i++) bytes[i] = bin.charCodeAt(i);
+      return URL.createObjectURL(new Blob([buf], { type: 'audio/wav' }));
+    }
+
+    function speakDevice(cleanText) {
+      if (!('speechSynthesis' in window)) return;
+      try {
+        window.speechSynthesis.resume();
+        window.speechSynthesis.cancel();
+        const utter = new SpeechSynthesisUtterance(cleanText);
+        const voices = window.speechSynthesis.getVoices();
+        const chosen = state.deviceVoiceName
+          ? voices.find(v => v.name === state.deviceVoiceName)
+          : null;
+        const preferred = chosen
+          || voices.find(v => /en-GB/i.test(v.lang) && /male|daniel|george|ryan/i.test(v.name))
+          || voices.find(v => /en-GB/i.test(v.lang))
+          || voices.find(v => /en-/i.test(v.lang));
+        if (preferred) utter.voice = preferred;
+        utter.rate = Number(state.voiceRate) || 1.0;
+        utter.pitch = Number(state.voicePitch) || 0.95;
+        utter.onstart = () => setAgentMode('speaking');
+        utter.onend = afterSpeechEnds;
+        utter.onerror = () => { if (state.agentMode === 'speaking') setAgentMode('standby'); };
+        window.speechSynthesis.speak(utter);
+      } catch (e) {}
+    }
+
+    async function speakGemini(cleanText) {
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash-tts:generateContent?key=${encodeURIComponent(state.apiKey)}`;
+      const r = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: cleanText }] }],
+          generationConfig: {
+            responseModalities: ['AUDIO'],
+            speechConfig: {
+              voiceConfig: {
+                prebuiltVoiceConfig: { voiceName: state.geminiVoice || 'Charon' }
+              }
+            }
+          }
+        })
+      });
+      if (!r.ok) throw new Error(`TTS HTTP ${r.status}`);
+      const d = await r.json();
+      const inline = d?.candidates?.[0]?.content?.parts?.[0]?.inlineData;
+      if (!inline || !inline.data) throw new Error('No audio returned');
+      const mime = inline.mimeType || 'audio/pcm;rate=24000';
+      const rateMatch = mime.match(/rate=(\d+)/i);
+      const audioUrl = /wav|mp3|ogg|mpeg/i.test(mime)
+        ? `data:${mime};base64,${inline.data}`
+        : pcm16ToWavUrl(inline.data, rateMatch ? parseInt(rateMatch[1], 10) : 24000);
+      if (activeAudio) { activeAudio.pause(); }
+      sharedAudio.src = audioUrl;
+      sharedAudio.playbackRate = Math.max(0.7, Math.min(1.4, Number(state.voiceRate) || 1.0));
+      activeAudio = sharedAudio;
+      sharedAudio.onplay = () => setAgentMode('speaking');
+      sharedAudio.onended = () => {
+        if (audioUrl.startsWith('blob:')) URL.revokeObjectURL(audioUrl);
+        if (activeAudio === sharedAudio) activeAudio = null;
+        afterSpeechEnds();
+      };
+      sharedAudio.onerror = () => {
+        if (activeAudio === sharedAudio) activeAudio = null;
+        speakDevice(cleanText);
+      };
+      await sharedAudio.play();
+    }
+
+    function speak(text, force = false) {
+      if (!force && !state.soundOn) return;
+      const clean = String(text || '').replace(/[*_`#]/g, '').trim();
+      if (!clean) return;
+      if (activeAudio) { activeAudio.pause(); activeAudio = null; }
+      if (state.voiceEngine === 'gemini' && state.apiKey) {
+        speakGemini(clean).catch(() => speakDevice(clean));
+      } else {
+        speakDevice(clean);
+      }
+    }
+
+    function populateDeviceVoices() {
+      const sel = $('deviceVoiceSelect');
+      if (!sel || !('speechSynthesis' in window)) return;
+      const voices = window.speechSynthesis.getVoices().filter(v => /en/i.test(v.lang));
+      const current = state.deviceVoiceName;
+      sel.innerHTML = `<option value="">Auto (Best English voice)</option>` +
+        voices.map(v => `<option value="${escapeHtml(v.name)}">${escapeHtml(v.name)} (${escapeHtml(v.lang)})</option>`).join('');
+      if (current) sel.value = current;
+    }
+    if ('speechSynthesis' in window) {
+      window.speechSynthesis.onvoiceschanged = populateDeviceVoices;
+    }
+
+    function setAgentMode(mode) {
+      state.agentMode = mode;
+      const dot = $('headerDot');
+      const hStatus = $('headerStatus');
+      const label = $('stateLabel');
+      const sub = $('stateSub');
+      if (mode === 'listening') {
+        dot.className = 'w-1.5 h-1.5 rounded-full bg-amber-400 status-pulse shrink-0';
+        hStatus.textContent = 'S22 ULTRA · LISTENING';
+        label.textContent = 'LISTENING';
+        sub.textContent = 'Speak now...';
+      } else if (mode === 'thinking') {
+        dot.className = 'w-1.5 h-1.5 rounded-full bg-cyan-300 status-pulse shrink-0';
+        hStatus.textContent = 'S22 ULTRA · PROCESSING';
+        label.textContent = 'THINKING';
+        sub.textContent = 'Analyzing...';
+      } else if (mode === 'speaking') {
+        dot.className = 'w-1.5 h-1.5 rounded-full bg-cyan-400 status-pulse shrink-0';
+        hStatus.textContent = 'S22 ULTRA · RESPONDING';
+        label.textContent = 'ACTIVE';
+        sub.textContent = 'Speaking';
+      } else {
+        dot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-400 status-pulse shrink-0';
+        hStatus.textContent = 'S22 ULTRA · STANDBY';
+        label.textContent = 'ONLINE';
+        sub.textContent = 'Tap to speak';
+      }
+    }
+
+    // Arc Reactor Canvas Animation
+    const canvas = $('reactorCanvas');
+    const ctx = canvas.getContext('2d');
+    let animAngle = 0;
+
+    function drawReactor() {
+      const w = canvas.width;
+      const h = canvas.height;
+      const cx = w / 2;
+      const cy = h / 2;
+      ctx.clearRect(0, 0, w, h);
+
+      const t = performance.now() / 1000;
+      const speedMult = state.agentMode === 'thinking' ? 3.2 : state.agentMode === 'listening' ? 2.1 : state.agentMode === 'speaking' ? 1.8 : 0.7;
+      animAngle += 0.012 * speedMult;
+
+      const isAmber = state.agentMode === 'listening';
+      const primary = isAmber ? '255, 171, 0' : '0, 229, 255';
+      const pulse = Math.sin(t * (state.agentMode === 'speaking' ? 9 : state.agentMode === 'listening' ? 6 : 2.2));
+      const baseR = 68 + pulse * (state.agentMode === 'standby' ? 2 : 5);
+
+      // Ambient glow
+      const grad = ctx.createRadialGradient(cx, cy, 12, cx, cy, 112);
+      grad.addColorStop(0, `rgba(${primary}, ${state.agentMode === 'standby' ? 0.22 : 0.36})`);
+      grad.addColorStop(0.55, `rgba(${primary}, 0.07)`);
+      grad.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 112, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Outer dashed ring
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(animAngle * 0.6);
+      ctx.strokeStyle = `rgba(${primary}, 0.45)`;
+      ctx.lineWidth = 2;
+      ctx.setLineDash([12, 8]);
+      ctx.beginPath();
+      ctx.arc(0, 0, 96, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+
+      // Segmented inner arc ring
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(-animAngle * 1.1);
+      ctx.strokeStyle = `rgba(${primary}, 0.85)`;
+      ctx.lineWidth = 4;
+      for (let i = 0; i < 6; i++) {
+        const a0 = i * (Math.PI / 3) + 0.14;
+        const a1 = a0 + 0.65;
+        ctx.beginPath();
+        ctx.arc(0, 0, baseR + 10, a0, a1);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // Fine core ring
+      ctx.strokeStyle = `rgba(${primary}, 0.7)`;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(cx, cy, baseR - 6, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Tick marks
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(animAngle * 0.3);
+      ctx.strokeStyle = `rgba(${primary}, 0.5)`;
+      ctx.lineWidth = 1.5;
+      for (let i = 0; i < 24; i++) {
+        const ang = (i / 24) * Math.PI * 2;
+        const len = i % 3 === 0 ? 7 : 3;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(ang) * 82, Math.sin(ang) * 82);
+        ctx.lineTo(Math.cos(ang) * (82 + len), Math.sin(ang) * (82 + len));
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // Inner halo
+      ctx.fillStyle = `rgba(${primary}, 0.09)`;
+      ctx.beginPath();
+      ctx.arc(cx, cy, baseR - 12, 0, Math.PI * 2);
+      ctx.fill();
+
+      requestAnimationFrame(drawReactor);
+
+    if ('serviceWorker' in navigator && /^https?:/.test(location.protocol)) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
+    }
+    }
+
+    // Chat rendering
+    function appendMessage(role, text, imageDataUrl = null) {
+      const log = $('chatLog');
+      const wrap = document.createElement('div');
+      wrap.className = role === 'user' ? 'flex justify-end' : 'flex justify-start';
+
+      const bubble = document.createElement('div');
+      bubble.className = role === 'user'
+        ? 'max-w-[85%] rounded-2xl rounded-br-sm px-3.5 py-2 text-sm bg-cyan-500/20 border border-cyan-400/35 text-cyan-50'
+        : 'max-w-[90%] rounded-2xl rounded-bl-sm px-3.5 py-2 text-sm bg-slate-900/90 border border-cyan-500/20 text-cyan-100 leading-relaxed';
+
+      if (imageDataUrl) {
+        const img = document.createElement('img');
+        img.src = imageDataUrl;
+        img.alt = 'Attached snapshot';
+        img.className = 'w-full max-w-[200px] rounded-xl mb-1.5 border border-cyan-400/30';
+        bubble.appendChild(img);
+      }
+      const p = document.createElement('div');
+      p.textContent = text;
+      bubble.appendChild(p);
+      if (role !== 'user') {
+        const speakBtn = document.createElement('button');
+        speakBtn.type = 'button';
+        speakBtn.className = 'mt-1.5 inline-flex items-center gap-1 text-[10px] font-mono-hud text-cyan-300/70 hover:text-cyan-200 transition';
+        speakBtn.innerHTML = '<i data-lucide="volume-2" class="w-3 h-3"></i> SPEAK';
+        speakBtn.addEventListener('click', () => speak(text, true));
+        bubble.appendChild(speakBtn);
+      }
+      wrap.appendChild(bubble);
+      if (window.lucide) lucide.createIcons();
+      log.appendChild(wrap);
+      log.scrollTop = log.scrollHeight;
+    }
+
+    function appendToolTrace(name, args, resultText) {
+      const log = $('chatLog');
+      const row = document.createElement('div');
+      row.className = 'flex justify-start';
+      const chip = document.createElement('div');
+      chip.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-cyan-950/70 border border-cyan-400/30 text-[10px] font-mono-hud text-cyan-300/90 max-w-[95%] overflow-hidden';
+      const argStr = args && Object.keys(args).length ? JSON.stringify(args) : '';
+      chip.textContent = `⚡ ${name}(${argStr}) → ${resultText}`;
+      row.appendChild(chip);
+      log.appendChild(row);
+      log.scrollTop = log.scrollHeight;
+    }
+
+    function appendSourceLinks(links = []) {
+      if (!links.length) return;
+      const log = $('chatLog');
+      const row = document.createElement('div');
+      row.className = 'flex flex-wrap gap-1.5 justify-start';
+      links.slice(0, 4).forEach(link => {
+        if (!link.url || !link.url.startsWith('https://')) return;
+        const a = document.createElement('a');
+        a.href = link.url;
+        a.target = '_blank';
+        a.rel = 'noopener noreferrer';
+        a.className = 'px-2 py-0.5 rounded-full bg-slate-900/90 border border-cyan-500/30 text-[10px] text-cyan-300 hover:border-cyan-300 truncate max-w-[200px]';
+        a.textContent = `↗ ${link.title || link.url}`;
+        row.appendChild(a);
+      });
+      log.appendChild(row);
+      log.scrollTop = log.scrollHeight;
+    }
+
+    function saveBlenderScript(name, code, summary = '') {
+      const safeName = (String(name || 'jarvis_scene.py').replace(/[^a-zA-Z0-9._-]/g, '_'));
+      const fileName = safeName.endsWith('.py') ? safeName : `${safeName}.py`;
+      const item = { id: 'b_' + Date.now(), name: fileName, code: String(code || ''), summary: String(summary || ''), ts: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) };
+      state.blenderScripts.unshift(item);
+      if (state.blenderScripts.length > 12) state.blenderScripts.pop();
+      Store.set('jarvis_blender_scripts', state.blenderScripts);
+      renderBlenderVault();
+      return item;
+    }
+
+    function downloadTextFile(filename, content) {
+      try {
+        const blob = new Blob([content], { type: 'text/x-python' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showToast(`Downloaded ${filename}`);
+      } catch (e) {
+        showToast('Download unavailable in this view.');
+      }
+    }
+
+    function updateSoulUI() {
+      const el = $('activeSoulReadout');
+      if (!el) return;
+      el.textContent = state.soulName
+        ? `Installed: ${state.soulName} (${state.soulPrompt.length} chars)`
+        : 'Default JARVIS persona';
+    }
+
+    function decodeBase64Utf8(b64) {
+      const bin = atob(String(b64 || '').replace(/\s+/g, ''));
+      const bytes = Uint8Array.from(bin, c => c.charCodeAt(0));
+      return new TextDecoder().decode(bytes);
+    }
+
+    function encodeBase64Utf8(str) {
+      const bytes = new TextEncoder().encode(String(str || ''));
+      let bin = '';
+      bytes.forEach(b => { bin += String.fromCharCode(b); });
+      return btoa(bin);
+    }
+
+    function ghHeaders(withJson = false) {
+      const h = { 'Accept': 'application/vnd.github+json' };
+      if (withJson) h['Content-Type'] = 'application/json';
+      if (state.githubToken) h['Authorization'] = `Bearer ${state.githubToken}`;
+      return h;
+    }
+
+    async function checkGitHubUpgrade(repoSlug, filePath) {
+      const cleanRepo = String(repoSlug || state.upgradeRepo || '').trim();
+      const cleanPath = String(filePath || state.upgradePath || 'jarvis_s22.html').trim();
+      if (!/^[\w.-]+\/[\w.-]+$/.test(cleanRepo)) {
+        return { ok: false, error: 'Enter a valid GitHub repo (owner/repo).' };
+      }
+      state.upgradeRepo = cleanRepo;
+      state.upgradePath = cleanPath;
+      Store.set('jarvis_upgrade_repo', cleanRepo);
+      Store.set('jarvis_upgrade_path', cleanPath);
+
+      try {
+        const [owner, repo] = cleanRepo.split('/');
+        const url = `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/commits?path=${encodeURIComponent(cleanPath)}&per_page=1`;
+        const res = await fetch(url, { headers: ghHeaders() });
+        if (!res.ok) return { ok: false, error: `GitHub HTTP ${res.status}` };
+        const data = await res.json();
+        const latest = Array.isArray(data) ? data[0] : null;
+        if (!latest) return { ok: false, error: `No commits found for ${cleanPath}.` };
+        const sha = (latest.sha || '').slice(0, 7);
+        const msg = (latest.commit?.message || '').split('\n')[0];
+        const date = latest.commit?.committer?.date || '';
+        const isNew = !state.installedSha || state.installedSha !== latest.sha;
+        return { ok: true, owner, repo, path: cleanPath, sha: latest.sha, shortSha: sha, message: msg, date, isNew, htmlUrl: latest.html_url };
+      } catch (e) {
+        return { ok: false, error: e.message };
+      }
+    }
+
+    async function installSoulFromGitHub(owner, repo, filePath) {
+      try {
+        const url = `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/contents/${filePath.split('/').map(encodeURIComponent).join('/')}`;
+        const res = await fetch(url, { headers: ghHeaders() });
+        if (!res.ok) return { ok: false, error: `GitHub HTTP ${res.status}` };
+        const data = await res.json();
+        if (!data.content) return { ok: false, error: 'File content empty.' };
+        const text = decodeBase64Utf8(data.content).slice(0, 4000);
+        state.soulName = `${owner}/${repo}:${filePath}`;
+        state.soulPrompt = text;
+        Store.set('jarvis_soul_name', state.soulName);
+        Store.set('jarvis_soul_prompt', state.soulPrompt);
+        updateSoulUI();
+        return { ok: true, name: state.soulName, chars: text.length };
+      } catch (e) {
+        return { ok: false, error: e.message };
+      }
+    }
+
+    async function downloadLatestFromGitHub(owner, repo, filePath, sha) {
+      try {
+        const url = `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/contents/${filePath.split('/').map(encodeURIComponent).join('/')}`;
+        const res = await fetch(url, { headers: ghHeaders() });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        const code = decodeBase64Utf8(data.content);
+        state.installedSha = sha || data.sha || '';
+        Store.set('jarvis_installed_sha', state.installedSha);
+        downloadTextFile(filePath.split('/').pop() || 'jarvis_s22.html', code);
+        showToast(`Downloaded update ${String(state.installedSha).slice(0, 7)}`);
+      } catch (e) {
+        showToast(`Download failed: ${e.message}`);
+      }
+    }
+
+    async function pushMemoriesToGitHub() {
+      if (!state.githubToken) return { ok: false, error: 'Add a GitHub PAT in Settings first.' };
+      if (!/^[\w.-]+\/[\w.-]+$/.test(state.upgradeRepo)) return { ok: false, error: 'Set your owner/repo above first.' };
+      const [owner, repo] = state.upgradeRepo.split('/');
+      const memPath = 'jarvis_memories.json';
+      const url = `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/contents/${memPath}`;
+      try {
+        let existingSha = null;
+        const head = await fetch(url, { headers: ghHeaders() });
+        if (head.ok) {
+          const hj = await head.json();
+          existingSha = hj.sha || null;
+        }
+        const body = {
+          message: `JARVIS memory sync (${state.memories.length} items)`,
+          content: encodeBase64Utf8(JSON.stringify({ syncedAt: new Date().toISOString(), memories: state.memories }, null, 2))
+        };
+        if (existingSha) body.sha = existingSha;
+        const put = await fetch(url, { method: 'PUT', headers: ghHeaders(true), body: JSON.stringify(body) });
+        if (!put.ok) return { ok: false, error: `GitHub HTTP ${put.status}` };
+        const d = await put.json();
+        return { ok: true, url: d.content?.html_url || '' };
+      } catch (e) {
+        return { ok: false, error: e.message };
+      }
+    }
+
+    function renderBlenderVault() {
+      const list = $('blenderVaultList');
+      if (!list) return;
+      $('blenderCount').textContent = `${state.blenderScripts.length} script${state.blenderScripts.length === 1 ? '' : 's'}`;
+      if (!state.blenderScripts.length) {
+        list.innerHTML = `<div class="text-cyan-200/45 py-2">No scripts yet. Ask Jarvis to generate a Blender Python (.py) script.</div>`;
+        return;
+      }
+      list.innerHTML = state.blenderScripts.map(s => `
+        <div class="p-2.5 rounded-xl bg-slate-950/60 border border-cyan-500/15 flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <div class="font-mono-hud text-cyan-200 truncate">${escapeHtml(s.name)}</div>
+            <div class="text-[10px] text-cyan-200/50 truncate">${escapeHtml(s.summary || s.ts)}</div>
+          </div>
+          <div class="flex items-center gap-1 shrink-0">
+            <button type="button" data-copy-bpy="${s.id}" class="px-2 py-1 rounded-lg border border-cyan-500/25 hover:bg-cyan-500/15 text-[10px] text-cyan-200">Copy</button>
+            <button type="button" data-dl-bpy="${s.id}" class="px-2 py-1 rounded-lg bg-cyan-400/90 hover:bg-cyan-300 text-[10px] font-semibold text-slate-950">.py</button>
+          </div>
+        </div>
+      `).join('');
+      list.querySelectorAll('[data-copy-bpy]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const item = state.blenderScripts.find(x => x.id === btn.dataset.copyBpy);
+          if (!item) return;
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(item.code).then(() => showToast('Script copied!')).catch(() => fallbackCopy(item.code));
+          } else {
+            fallbackCopy(item.code);
+          }
+        });
+      });
+      list.querySelectorAll('[data-dl-bpy]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const item = state.blenderScripts.find(x => x.id === btn.dataset.dlBpy);
+          if (item) downloadTextFile(item.name, item.code);
+        });
+      });
+    }
+
+    // Safe math evaluator (digits + basic operators only)
+    function tryCalculate(input) {
+      const tipMatch = input.match(/(\d+(?:\.\d+)?)\s*%\s*tip\s*(?:on|of)\s*\$?(\d+(?:\.\d+)?)/i);
+      if (tipMatch) {
+        const pct = parseFloat(tipMatch[1]);
+        const base = parseFloat(tipMatch[2]);
+        const tip = base * (pct / 100);
+        return `A ${pct}% tip on $${base.toFixed(2)} is $${tip.toFixed(2)}, bringing your total to $${(base + tip).toFixed(2)}, ${state.userTitle}.`;
+      }
+      const exprMatch = input.match(/^(?:calculate|compute|what is|math)\s+([0-9+\-*/().\s]+)\??$/i);
+      if (exprMatch) {
+        const expr = exprMatch[1].replace(/[^0-9+\-*/().]/g, '');
+        if (expr) {
+          try {
+            const val = Function(`"use strict"; return (${expr})`)();
+            if (typeof val === 'number' && Number.isFinite(val)) {
+              return `That evaluates to ${Number(val.toFixed(4))}, ${state.userTitle}.`;
+            }
+          } catch (e) {}
+        }
+      }
+      const tempMatch = input.match(/convert\s+(-?\d+(?:\.\d+)?)\s*°?\s*(f|c)\s+to\s+°?\s*(c|f)/i);
+      if (tempMatch) {
+        const v = parseFloat(tempMatch[1]);
+        const from = tempMatch[2].toLowerCase();
+        const to = tempMatch[3].toLowerCase();
+        if (from === 'f' && to === 'c') return `${v}°F is ${((v - 32) * 5 / 9).toFixed(1)}°C.`;
+        if (from === 'c' && to === 'f') return `${v}°C is ${(v * 9 / 5 + 32).toFixed(1)}°F.`;
+      }
+      return null;
+    }
+
+    // Timer logic
+    function startTimer(seconds, label = '') {
+      if (state.timerInterval) clearInterval(state.timerInterval);
+      state.timerEnd = Date.now() + seconds * 1000;
+      state.timerLabel = label;
+      $('timerStatus').textContent = label ? `Countdown: ${label}` : 'Countdown active';
+      updateTimerUI();
+      state.timerInterval = setInterval(updateTimerUI, 250);
+    }
+
+    function stopTimer() {
+      if (state.timerInterval) clearInterval(state.timerInterval);
+      state.timerInterval = null;
+      state.timerEnd = null;
+      state.timerLabel = '';
+      $('timerDisplay').textContent = '00:00';
+      $('timerStatus').textContent = 'No active countdown';
+    }
+
+    function updateTimerUI() {
+      if (!state.timerEnd) return;
+      const rem = Math.max(0, Math.ceil((state.timerEnd - Date.now()) / 1000));
+      const m = String(Math.floor(rem / 60)).padStart(2, '0');
+      const s = String(rem % 60).padStart(2, '0');
+      $('timerDisplay').textContent = `${m}:${s}`;
+      if (rem === 0) {
+        const doneLabel = state.timerLabel;
+        stopTimer();
+        playChime('alert');
+        const msg = doneLabel ? `Timer complete: ${doneLabel}, ${state.userTitle}.` : `Timer complete, ${state.userTitle}.`;
+        showToast(doneLabel ? `${doneLabel} timer complete!` : 'Timer complete!');
+        appendMessage('jarvis', msg);
+        speak(msg);
+      }
+    }
+
+    // Local command engine
+    function handleLocalCommand(raw) {
+      const q = raw.trim();
+      const lower = q.toLowerCase();
+
+      // Remember / save note
+      const remMatch = q.match(/^(?:remember(?:\s+that|\s+to)?|save note:?|note:?)\s+(.+)/i);
+      if (remMatch) {
+        const note = remMatch[1].trim();
+        addMemory(note);
+        return `Logged to persistent memory: "${note}".`;
+      }
+
+      // List memory
+      if (/(list|show|what are).*(notes|memory|memories)/.test(lower)) {
+        if (!state.memories.length) return `Your memory bank is currently empty, ${state.userTitle}.`;
+        return `You have ${state.memories.length} items stored: ` + state.memories.map((m, i) => `${i + 1}) ${m.text}`).join(' ');
+      }
+
+      // Timer
+      const timerMatch = lower.match(/(?:set a |start a )?timer(?:\s+for)?\s+(\d+)\s*(s|sec|second|seconds|m|min|minute|minutes|h|hr|hour|hours)/);
+      if (timerMatch) {
+        const num = parseInt(timerMatch[1], 10);
+        const unit = timerMatch[2][0];
+        const secs = unit === 'h' ? num * 3600 : unit === 'm' ? num * 60 : num;
+        startTimer(secs);
+        return `Timer set for ${num} ${unit === 'h' ? 'hour(s)' : unit === 'm' ? 'minute(s)' : 'second(s)'}. You can monitor it in the Tools tab.`;
+      }
+      if (/cancel timer|stop timer/.test(lower)) {
+        stopTimer();
+        return `Active timer cancelled, ${state.userTitle}.`;
+      }
+
+      // Time & Date
+      if (/(what time|current time|time is it|date today|what day)/.test(lower)) {
+        const now = new Date();
+        return `It is ${now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })} on ${now.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })}.`;
+      }
+
+      // Status report
+      if (/(status report|system status|diagnostics|battery)/.test(lower)) {
+        const link = navigator.onLine ? 'Online' : 'Offline';
+        return `Diagnostics nominal, ${state.userTitle}. Power: ${state.batteryText}. Network: ${link}. Memory bank: ${state.memories.length} items. Engine: ${state.apiKey ? state.gemmaModel : 'Local Core'}.`;
+      }
+
+      // Math / conversions
+      const calc = tryCalculate(q);
+      if (calc) return calc;
+
+      // AbuZar Voice Commands: Always-On Hands-Free & Code Black Lockdown
+      if (/\b(turn off always on|disable always on|hands free off|exit hands free)\b/.test(lower)) {
+        setAlwaysOn(false);
+        return `Always-on listening disabled, ${state.userTitle}.`;
+      }
+      if (/\b(always on|hands free|continuous listening)\b/.test(lower)) {
+        setAlwaysOn(true);
+        return `Always-on hands-free mode engaged with the 7.5-second continuation window, ${state.userTitle}.`;
+      }
+      if (/\b(code black|lockdown protocol|initiate lockdown)\b/.test(lower)) {
+        activateCodeBlack();
+        return `Initiating Code Black lockdown protocol, ${state.userTitle}.`;
+      }
+
+      // Greetings
+      if (/^(hi|hello|hey|good morning|good afternoon|good evening|jarvis)\b/.test(lower)) {
+        return `At your service, ${state.userTitle}. All local systems are green. What do we need?`;
+      }
+
+      // Deploy guidance
+      if (/(install|home screen|tasker|s22|android|wake word)/.test(lower)) {
+        return `Open the Deploy tab below for your 4-step Galaxy S22 Ultra checklist: pin as a home-screen app, add a Gemini API key, map your Side Button or Back-Tap, and connect Tasker for hands-free OS control.`;
+      }
+
+      return null;
+    }
+
+    // Agentic tool declarations for Gemma 4 function calling
+    const jarvisTools = [{
+      functionDeclarations: [
+        {
+          name: 'save_memory',
+          description: 'Save a persistent fact, preference, project note, or task into the user local Smart Memory Engine.',
+          parameters: {
+            type: 'OBJECT',
+            properties: {
+              text: { type: 'STRING', description: 'The concise note or fact to remember.' },
+              category: { type: 'STRING', description: 'One of: fact, preference, project, task.' },
+              pinned: { type: 'BOOLEAN', description: 'Set true only for enduring core preferences or identity facts.' }
+            },
+            required: ['text']
+          }
+        },
+        {
+          name: 'search_memories',
+          description: 'Run hybrid BM25 + entity search over the user full Smart Memory bank.',
+          parameters: {
+            type: 'OBJECT',
+            properties: { query: { type: 'STRING', description: 'Search query to recall matching memories.' } },
+            required: ['query']
+          }
+        },
+        {
+          name: 'delete_memory',
+          description: 'Delete the first saved memory item matching a keyword.',
+          parameters: {
+            type: 'OBJECT',
+            properties: { keyword: { type: 'STRING', description: 'Keyword to match in the memory item.' } },
+            required: ['keyword']
+          }
+        },
+        {
+          name: 'set_timer',
+          description: 'Start a countdown timer on the device HUD.',
+          parameters: {
+            type: 'OBJECT',
+            properties: {
+              seconds: { type: 'INTEGER', description: 'Duration in seconds.' },
+              label: { type: 'STRING', description: 'Optional short label for the timer.' }
+            },
+            required: ['seconds']
+          }
+        },
+        {
+          name: 'cancel_timer',
+          description: 'Stop and clear the active countdown timer.',
+          parameters: { type: 'OBJECT', properties: {} }
+        },
+        {
+          name: 'get_device_telemetry',
+          description: 'Read current battery level, charging state, network status, screen size, and local time.',
+          parameters: { type: 'OBJECT', properties: {} }
+        },
+        {
+          name: 'trigger_webhook',
+          description: 'Send a command payload to the user configured HTTPS Tasker/Home Assistant webhook.',
+          parameters: {
+            type: 'OBJECT',
+            properties: {
+              action: { type: 'STRING', description: 'Short action name, e.g. lights_off, dnd_on, morning_routine.' },
+              value: { type: 'STRING', description: 'Optional parameter value.' }
+            },
+            required: ['action']
+          }
+        },
+        {
+          name: 'web_search',
+          description: 'Search the live web using Google Search grounding via Gemma 4 and return cited answers.',
+          parameters: {
+            type: 'OBJECT',
+            properties: {
+              query: { type: 'STRING', description: 'Focused web search query.' }
+            },
+            required: ['query']
+          }
+        },
+        {
+          name: 'github_lookup',
+          description: 'Query the live GitHub REST API for repository stats, search results, recent issues, or recent commits.',
+          parameters: {
+            type: 'OBJECT',
+            properties: {
+              action: { type: 'STRING', description: 'One of: search_repos, repo_info, list_issues, list_commits.' },
+              owner: { type: 'STRING', description: 'Repository owner or org (required for repo_info, list_issues, list_commits).' },
+              repo: { type: 'STRING', description: 'Repository name (required for repo_info, list_issues, list_commits).' },
+              query: { type: 'STRING', description: 'Search keywords (required for search_repos).' }
+            },
+            required: ['action']
+          }
+        },
+        {
+          name: 'github_create_issue',
+          description: 'Create a new issue in a GitHub repository (requires the user GitHub PAT in Settings).',
+          parameters: {
+            type: 'OBJECT',
+            properties: {
+              owner: { type: 'STRING', description: 'Repository owner.' },
+              repo: { type: 'STRING', description: 'Repository name.' },
+              title: { type: 'STRING', description: 'Issue title.' },
+              body: { type: 'STRING', description: 'Issue description in Markdown.' }
+            },
+            required: ['owner', 'repo', 'title']
+          }
+        },
+        {
+          name: 'blender_generate_script',
+          description: 'Save a ready-to-run Blender Python (bpy) script to the user Blender Script Vault for download or copy.',
+          parameters: {
+            type: 'OBJECT',
+            properties: {
+              name: { type: 'STRING', description: 'Short filename ending in .py, e.g. arc_reactor.py' },
+              summary: { type: 'STRING', description: 'One-line description of what the script builds.' },
+              code: { type: 'STRING', description: 'Complete valid Blender Python (import bpy) script.' }
+            },
+            required: ['name', 'code']
+          }
+        },
+        {
+          name: 'blender_dispatch_remote',
+          description: 'Send a Blender Python script or command to the user configured HTTPS Blender Bridge endpoint.',
+          parameters: {
+            type: 'OBJECT',
+            properties: {
+              command: { type: 'STRING', description: 'Action label, e.g. run_script or render_frame.' },
+              code: { type: 'STRING', description: 'Optional bpy Python code to execute remotely.' }
+            },
+            required: ['command']
+          }
+        },
+        {
+          name: 'github_check_upgrade',
+          description: 'Check the configured GitHub repository for newer commits/versions of J.A.R.V.I.S.',
+          parameters: {
+            type: 'OBJECT',
+            properties: {
+              repo: { type: 'STRING', description: 'Optional owner/repo slug; defaults to the configured repo.' },
+              path: { type: 'STRING', description: 'Optional file path; defaults to jarvis_s22.html.' }
+            }
+          }
+        },
+        {
+          name: 'github_install_soul',
+          description: 'Download and activate a SOUL.md or Markdown personality file from GitHub to upgrade JARVIS behavior live.',
+          parameters: {
+            type: 'OBJECT',
+            properties: {
+              owner: { type: 'STRING', description: 'GitHub owner or organization.' },
+              repo: { type: 'STRING', description: 'GitHub repository name.' },
+              path: { type: 'STRING', description: 'File path inside the repo, e.g. prompts/jarvis/SOUL.md' }
+            },
+            required: ['owner', 'repo', 'path']
+          }
+        }
+      ]
+    }];
+
+    async function executeJarvisTool(name, args = {}) {
+      if (name === 'save_memory') {
+        const txt = String(args.text || '').trim();
+        if (!txt) return { ok: false, error: 'Missing text' };
+        const saved = addMemory(txt, args.category || 'fact', !!args.pinned);
+        return { ok: true, saved: saved.text, category: saved.category, entities: saved.entities, totalMemories: state.memories.length };
+      }
+      if (name === 'search_memories') {
+        const hits = recallMemories(String(args.query || ''), 6, true);
+        return { ok: true, matches: hits.map(h => ({ text: h.mem.text, category: h.mem.category, score: h.score })) };
+      }
+      if (name === 'delete_memory') {
+        const kw = String(args.keyword || '').toLowerCase().trim();
+        const match = state.memories.find(m => m.text.toLowerCase().includes(kw));
+        if (!match) return { ok: false, message: 'No matching memory found.' };
+        deleteMemory(match.id);
+        return { ok: true, removed: match.text };
+      }
+      if (name === 'set_timer') {
+        const secs = Math.max(1, parseInt(args.seconds, 10) || 60);
+        const label = String(args.label || '').trim();
+        startTimer(secs, label);
+        return { ok: true, seconds: secs, label };
+      }
+      if (name === 'cancel_timer') {
+        stopTimer();
+        return { ok: true, status: 'cancelled' };
+      }
+      if (name === 'get_device_telemetry') {
+        return {
+          ok: true,
+          battery: state.batteryText,
+          online: navigator.onLine,
+          localTime: new Date().toLocaleString(),
+          viewport: `${window.innerWidth}x${window.innerHeight}`,
+          memoryCount: state.memories.length
+        };
+      }
+      if (name === 'trigger_webhook') {
+        if (!state.webhookUrl || !state.webhookUrl.startsWith('https://')) {
+          return { ok: false, error: 'No HTTPS webhook configured in Settings.' };
+        }
+        try {
+          const r = await fetch(state.webhookUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: args.action, value: args.value || '', source: 'jarvis_s22', ts: Date.now() })
+          });
+          return { ok: r.ok, status: r.status, action: args.action };
+        } catch (e) {
+          return { ok: false, error: e.message };
+        }
+      }
+      if (name === 'web_search') {
+        if (!state.webSearchEnabled) return { ok: false, error: 'Live Web Grounding is disabled in Settings.' };
+        try {
+          const modelId = state.gemmaModel || 'gemma-4-26b-a4b-it';
+          const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelId)}:generateContent?key=${encodeURIComponent(state.apiKey)}`;
+          const r = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              contents: [{ role: 'user', parts: [{ text: String(args.query || '') }] }],
+              tools: [{ googleSearch: {} }]
+            })
+          });
+          if (!r.ok) return { ok: false, error: `HTTP ${r.status}` };
+          const d = await r.json();
+          const answer = (d?.candidates?.[0]?.content?.parts || []).filter(p => !p.thought && p.text).map(p => p.text).join('').trim();
+          const chunks = d?.candidates?.[0]?.groundingMetadata?.groundingChunks || [];
+          const sources = chunks.map(c => ({ title: c.web?.title || '', url: c.web?.uri || '' })).filter(s => s.url);
+          if (sources.length) appendSourceLinks(sources);
+          return { ok: true, answer: answer.slice(0, 1200), sources: sources.slice(0, 4) };
+        } catch (e) {
+          return { ok: false, error: e.message };
+        }
+      }
+      if (name === 'github_lookup') {
+        const headers = { 'Accept': 'application/vnd.github+json' };
+        if (state.githubToken) headers['Authorization'] = `Bearer ${state.githubToken}`;
+        try {
+          let ghUrl = '';
+          const act = String(args.action || 'repo_info');
+          if (act === 'search_repos') {
+            ghUrl = `https://api.github.com/search/repositories?q=${encodeURIComponent(args.query || '')}&per_page=5`;
+          } else if (act === 'list_issues') {
+            ghUrl = `https://api.github.com/repos/${encodeURIComponent(args.owner || '')}/${encodeURIComponent(args.repo || '')}/issues?per_page=5`;
+          } else if (act === 'list_commits') {
+            ghUrl = `https://api.github.com/repos/${encodeURIComponent(args.owner || '')}/${encodeURIComponent(args.repo || '')}/commits?per_page=5`;
+          } else {
+            ghUrl = `https://api.github.com/repos/${encodeURIComponent(args.owner || '')}/${encodeURIComponent(args.repo || '')}`;
+          }
+          const r = await fetch(ghUrl, { headers });
+          if (!r.ok) return { ok: false, error: `GitHub HTTP ${r.status}` };
+          const d = await r.json();
+          if (act === 'search_repos') {
+            const items = (d.items || []).map(x => ({ name: x.full_name, stars: x.stargazers_count, desc: x.description, url: x.html_url }));
+            appendSourceLinks(items.map(i => ({ title: i.name, url: i.url })));
+            return { ok: true, items };
+          }
+          if (act === 'list_issues') {
+            return { ok: true, issues: (Array.isArray(d) ? d : []).map(i => ({ number: i.number, title: i.title, state: i.state, url: i.html_url })) };
+          }
+          if (act === 'list_commits') {
+            return { ok: true, commits: (Array.isArray(d) ? d : []).map(c => ({ sha: (c.sha || '').slice(0, 7), msg: (c.commit?.message || '').split('\n')[0] })) };
+          }
+          appendSourceLinks([{ title: d.full_name, url: d.html_url }]);
+          return { ok: true, full_name: d.full_name, stars: d.stargazers_count, forks: d.forks_count, open_issues: d.open_issues_count, description: d.description, url: d.html_url };
+        } catch (e) {
+          return { ok: false, error: e.message };
+        }
+      }
+      if (name === 'github_create_issue') {
+        if (!state.githubToken) return { ok: false, error: 'GitHub PAT required in Settings to create issues.' };
+        try {
+          const r = await fetch(`https://api.github.com/repos/${encodeURIComponent(args.owner || '')}/${encodeURIComponent(args.repo || '')}/issues`, {
+            method: 'POST',
+            headers: {
+              'Accept': 'application/vnd.github+json',
+              'Content-Type': 'application/json',
+              'Authorization': `Bearer ${state.githubToken}`
+            },
+            body: JSON.stringify({ title: String(args.title || 'New issue'), body: String(args.body || '') })
+          });
+          if (!r.ok) return { ok: false, error: `GitHub HTTP ${r.status}` };
+          const d = await r.json();
+          appendSourceLinks([{ title: `Issue #${d.number}`, url: d.html_url }]);
+          return { ok: true, number: d.number, url: d.html_url };
+        } catch (e) {
+          return { ok: false, error: e.message };
+        }
+      }
+      if (name === 'blender_generate_script') {
+        const saved = saveBlenderScript(args.name, args.code, args.summary);
+        showToast(`Saved ${saved.name} to Blender Vault.`);
+        return { ok: true, saved: saved.name, hint: 'Script is ready to copy or download in the Tools tab Blender Script Vault.' };
+      }
+      if (name === 'blender_dispatch_remote') {
+        if (!state.blenderBridgeUrl || !state.blenderBridgeUrl.startsWith('https://')) {
+          return { ok: false, error: 'No HTTPS Blender Bridge URL configured in Settings. Use blender_generate_script instead.' };
+        }
+        try {
+          const r = await fetch(state.blenderBridgeUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ command: args.command, code: args.code || '', source: 'jarvis_s22', ts: Date.now() })
+          });
+          return { ok: r.ok, status: r.status, command: args.command };
+        } catch (e) {
+          return { ok: false, error: e.message };
+        }
+      }
+      if (name === 'github_check_upgrade') {
+        return await checkGitHubUpgrade(args.repo, args.path);
+      }
+      if (name === 'github_install_soul') {
+        return await installSoulFromGitHub(args.owner, args.repo, args.path);
+      }
+      return { ok: false, error: 'Unknown tool' };
+    }
+
+    // Helper: fetch with automatic single retry on transient 429/500/503 errors
+    async function fetchGemmaWithRetry(url, payload) {
+      for (let attempt = 0; attempt < 2; attempt++) {
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        if (res.ok) return res;
+        if ((res.status === 429 || res.status === 500 || res.status === 503) && attempt === 0) {
+          await new Promise(r => setTimeout(r, 1200));
+          continue;
+        }
+        let detail = `HTTP ${res.status}`;
+        try {
+          const errJson = await res.json();
+          if (errJson?.error?.message) detail = `HTTP ${res.status}: ${errJson.error.message}`;
+        } catch (e) {}
+        const err = new Error(detail);
+        err.status = res.status;
+        throw err;
+      }
+    }
+
+    // Live Gemma 4 inference with native Function Calling + Vision support
+    async function callGemma4API(prompt, imageObj = null) {
+      const modelId = state.gemmaModel || 'gemma-4-26b-a4b-it';
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelId)}:generateContent?key=${encodeURIComponent(state.apiKey)}`;
+      const recalled = recallMemories(prompt, 6, true);
+      const memBlock = recalled.map(r => `- [${r.mem.category}${r.mem.pinned ? ',pinned' : ''}] ${r.mem.text}`).join('\n');
+      const soulBlock = state.soulPrompt ? `\n\nInstalled SOUL.md persona overlay (${state.soulName}):\n${state.soulPrompt}\n` : '';
+      const systemPrompt = `You are J.A.R.V.I.S. (powered by Gemma 4), a calm, sharp, subtly witty personal AI agent running on the user's Samsung Galaxy S22 Ultra. Address the user as "${state.userTitle}". Keep responses crisp, practical, and ideally 1 to 3 sentences suitable for voice playback. Use your tools whenever the user asks to remember/delete something, search memories, set or cancel a timer, inspect device telemetry, search the live web, query/create GitHub issues, check for GitHub self-upgrades, install a SOUL.md personality from GitHub, generate Blender Python (.py) scripts, dispatch remote Blender commands, or trigger an automation webhook.${soulBlock}\n\nRelevant smart memories:\n${memBlock || '(empty)'}`;
+
+      // Build strictly alternating history (excluding the just-appended current user prompt)
+      const prior = state.history.slice(0, -1).slice(-8);
+      const contents = [];
+      for (const h of prior) {
+        const role = h.role === 'user' ? 'user' : 'model';
+        if (!contents.length && role !== 'user') continue;
+        if (contents.length && contents[contents.length - 1].role === role) {
+          contents[contents.length - 1].parts[0].text += `\n${h.text}`;
+        } else {
+          contents.push({ role, parts: [{ text: h.text }] });
+        }
+      }
+      if (contents.length && contents[contents.length - 1].role === 'user') {
+        contents.pop();
+      }
+
+      const userParts = [{ text: prompt || 'Describe this image concisely and note anything actionable.' }];
+      if (imageObj && imageObj.data) {
+        userParts.push({ inlineData: { mimeType: imageObj.mimeType, data: imageObj.data } });
+      }
+      contents.push({ role: 'user', parts: userParts });
+
+      for (let step = 0; step < 3; step++) {
+        const payload = {
+          systemInstruction: { parts: [{ text: systemPrompt }] },
+          contents,
+          tools: jarvisTools
+        };
+        if (state.thinkingHigh) {
+          payload.generationConfig = { thinkingConfig: { thinkingLevel: 'HIGH' } };
+        }
+
+        const res = await fetchGemmaWithRetry(url, payload);
+        const data = await res.json();
+        const candidateContent = data?.candidates?.[0]?.content;
+        const parts = candidateContent?.parts || [];
+        const fnCalls = parts.filter(p => p.functionCall);
+
+        if (fnCalls.length === 0) {
+          const text = parts.filter(p => !p.thought && p.text).map(p => p.text).join('').trim();
+          if (!text) throw new Error('Empty model response');
+          return text;
+        }
+
+        contents.push(candidateContent);
+        const toolResponses = [];
+        for (const p of fnCalls) {
+          const fc = p.functionCall;
+          const result = await executeJarvisTool(fc.name, fc.args || {});
+          appendToolTrace(fc.name, fc.args || {}, result.ok ? 'OK' : (result.error || 'ERR'));
+          toolResponses.push({
+            functionResponse: {
+              name: fc.name,
+              response: result
+            }
+          });
+        }
+        contents.push({ role: 'user', parts: toolResponses });
+      }
+      return `Done, ${state.userTitle}. Actions completed.`;
+    }
+
+    function clearPendingImage() {
+      state.pendingImage = null;
+      $('imgPreviewBar').classList.add('hidden');
+      $('imgPreviewBar').classList.remove('flex');
+      $('imgFileInput').value = '';
+    }
+
+    // Process user prompt
+    async function processCommand(text) {
+      unlockAudioPipeline();
+      const clean = text.trim();
+      const attached = state.pendingImage;
+      if (!clean && !attached) return;
+
+      const displayText = clean || 'Analyze this image.';
+      const previewUrl = attached ? `data:${attached.mimeType};base64,${attached.data}` : null;
+      appendMessage('user', displayText, previewUrl);
+      state.history.push({ role: 'user', text: displayText });
+      clearPendingImage();
+      setAgentMode('thinking');
+
+      // Instant AbuZar protocol triggers (work in both Local Core and Gemma 4 modes)
+      const lowerCmd = displayText.toLowerCase();
+      if (/\b(code black|lockdown protocol|initiate lockdown)\b/.test(lowerCmd)) {
+        activateCodeBlack();
+        return;
+      }
+      if (/\b(turn off always on|disable always on|hands free off)\b/.test(lowerCmd)) {
+        setAlwaysOn(false);
+        const msg = `Always-on listening disabled, ${state.userTitle}.`;
+        appendMessage('jarvis', msg);
+        setAgentMode('standby');
+        speak(msg);
+        return;
+      }
+      if (/\b(always on|hands free)\b/.test(lowerCmd)) {
+        setAlwaysOn(true);
+        const msg = `Always-on hands-free mode engaged, ${state.userTitle}.`;
+        appendMessage('jarvis', msg);
+        setAgentMode('standby');
+        speak(msg);
+        return;
+      }
+
+      // Direct public GitHub lookup works even without a Gemini API key
+      const ghDirect = !attached && clean.match(/github(?:\s+repo)?\s+([a-zA-Z0-9_.-]+\/[a-zA-Z0-9_.-]+)/i);
+      if (!state.apiKey && ghDirect) {
+        const [owner, repo] = ghDirect[1].split('/');
+        const res = await executeJarvisTool('github_lookup', { action: 'repo_info', owner, repo });
+        appendToolTrace('github_lookup', { owner, repo }, res.ok ? 'OK' : res.error);
+        const msg = res.ok
+          ? `${res.full_name}: ${res.stars} stars, ${res.open_issues} open issues. ${res.description || ''}`
+          : `GitHub lookup failed: ${res.error}`;
+        appendMessage('jarvis', msg);
+        setAgentMode('standby');
+        speak(msg);
+        return;
+      }
+
+      // When no image is attached and running locally, check local commands synchronously inside gesture
+      if (!attached && !state.apiKey) {
+        const localReply = handleLocalCommand(clean);
+        if (localReply) {
+          appendMessage('jarvis', localReply);
+          state.history.push({ role: 'model', text: localReply });
+          setAgentMode('standby');
+          speak(localReply);
+          return;
+        }
+      }
+
+      // If API key is configured, run full Gemma 4 agent loop (Function Calling + Vision)
+      if (state.apiKey) {
+        try {
+          const reply = await callGemma4API(displayText, attached);
+          appendMessage('jarvis', reply);
+          state.history.push({ role: 'model', text: reply });
+          setAgentMode('standby');
+          speak(reply);
+          return;
+        } catch (err) {
+          // Remove orphan failed user turn so next question stays strictly alternating
+          if (state.history.length && state.history[state.history.length - 1].role === 'user') {
+            state.history.pop();
+          }
+          const isAuth = err.status === 401 || err.status === 403 || /api[_ ]?key/i.test(err.message);
+          const isRate = err.status === 429;
+          const errReply = isAuth
+            ? `Gemma 4 rejected the API key (${err.message}). Check it in Settings.`
+            : isRate
+              ? `Gemma 4 hit a temporary rate limit (HTTP 429). Wait a few seconds and send again.`
+              : `Gemma 4 error (${err.message}). Your key is still saved — try sending again.`;
+          appendMessage('jarvis', errReply);
+          setAgentMode('standby');
+          speak(errReply);
+          return;
+        }
+      }
+
+      // Default Local Core fallback
+      const fallback = attached
+        ? `Image received (${attached.name}). To analyze photos with Gemma 4 Vision, add your Gemini API key in Settings.`
+        : `Local Core received "${displayText}". To activate Gemma 4 Function Calling & Vision (${state.gemmaModel}), add your Gemini API key in Settings — or try "Set a timer for 2 minutes", "Remember ...", or "System status".`;
+      appendMessage('jarvis', fallback);
+      state.history.push({ role: 'model', text: fallback });
+      setAgentMode('standby');
+      speak(fallback);
+    }
+
+    // Voice Recognition
+    const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+    let recognition = null;
+    if (SpeechRec) {
+      recognition = new SpeechRec();
+      recognition.lang = 'en-US';
+      recognition.interimResults = false;
+      recognition.maxAlternatives = 1;
+      recognition.onresult = (e) => {
+        const transcript = e.results?.[0]?.[0]?.transcript;
+        if (transcript) {
+          $('cmdInput').value = '';
+          processCommand(transcript);
+        }
+      };
+      recognition.onerror = () => {
+        setAgentMode('standby');
+        showToast('Microphone unavailable or denied in this view.');
+      };
+      recognition.onend = () => {
+        if (state.agentMode === 'listening') setAgentMode('standby');
+      };
+    }
+
+    function triggerVoice() {
+      playChime('listen');
+      if (!recognition) {
+        showToast('Voice input requires Chrome/Samsung Internet on Android.');
+        $('cmdInput').focus();
+        return;
+      }
+      if (state.agentMode === 'listening') {
+        try { recognition.stop(); } catch (e) {}
+        setAgentMode('standby');
+        return;
+      }
+      try {
+        setAgentMode('listening');
+        recognition.start();
+      } catch (e) {
+        setAgentMode('standby');
+      }
+    }
+
+    // Smart Memory Engine: IndexedDB + BM25/Entity/Hebbian/Recency Hybrid Recall
+    const MemDB = {
+      db: null,
+      init() {
+        if (!window.indexedDB) return Promise.resolve(false);
+        return new Promise(resolve => {
+          try {
+            const req = indexedDB.open('jarvis_memory_db', 1);
+            req.onupgradeneeded = (e) => {
+              const db = e.target.result;
+              if (!db.objectStoreNames.contains('memories')) {
+                db.createObjectStore('memories', { keyPath: 'id' });
+              }
+            };
+            req.onsuccess = (e) => {
+              this.db = e.target.result;
+              state.memBackend = 'IndexedDB + Sync';
+              const tx = this.db.transaction('memories', 'readonly');
+              const getAll = tx.objectStore('memories').getAll();
+              getAll.onsuccess = () => {
+                if (Array.isArray(getAll.result) && getAll.result.length) {
+                  state.memories = getAll.result.map(normalizeMemory).sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || b.createdAt - a.createdAt);
+                } else {
+                  this.syncAll(state.memories);
+                }
+                renderMemories();
+                resolve(true);
+              };
+              getAll.onerror = () => resolve(false);
+            };
+            req.onerror = () => resolve(false);
+          } catch (e) { resolve(false); }
+        });
+      },
+      syncAll(items) {
+        Store.set('jarvis_memories', items);
+        if (!this.db) return;
+        try {
+          const tx = this.db.transaction('memories', 'readwrite');
+          const store = tx.objectStore('memories');
+          store.clear();
+          items.forEach(item => store.put(item));
+        } catch (e) {}
+      }
+    };
+
+    const STOP_WORDS = new Set(['the','a','an','and','or','but','in','on','at','to','for','of','with','by','from','is','are','was','were','be','been','my','me','i','you','your','it','this','that','what','how','can','do','does','have','has','will','would','should','about','as']);
+
+    function tokenize(text) {
+      return String(text || '')
+        .toLowerCase()
+        .replace(/[^a-z0-9#@-]+/g, ' ')
+        .split(/\s+/)
+        .filter(w => w.length > 1 && !STOP_WORDS.has(w));
+    }
+
+    function extractEntities(text) {
+      const found = new Set();
+      const raw = String(text || '');
+      const matches = raw.match(/\b([A-Z][a-zA-Z0-9_-]{1,}|@[a-zA-Z0-9_]+|#[a-zA-Z0-9_]+|S\d{2})\b/g) || [];
+      matches.forEach(m => {
+        if (!/^(The|This|That|Keep|Save|Add|My|Always|Never|Remember|Primary|Use)$/.test(m)) found.add(m);
+      });
+      return Array.from(found).slice(0, 6);
+    }
+
+    function normalizeMemory(m) {
+      const text = String(m.text || '').trim();
+      return {
+        id: m.id || ('m_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6)),
+        text,
+        category: ['fact','preference','project','task'].includes(m.category) ? m.category : 'fact',
+        entities: Array.isArray(m.entities) ? m.entities : extractEntities(text),
+        pinned: !!m.pinned,
+        createdAt: Number(m.createdAt) || Date.now(),
+        lastRecalledAt: Number(m.lastRecalledAt) || Number(m.createdAt) || Date.now(),
+        recallCount: Number(m.recallCount) || 0
+      };
+    }
+
+    function scoreMemory(mem, queryTokens, queryLower, avgDocLen, docFreq, totalDocs) {
+      const docTokens = tokenize(mem.text + ' ' + (mem.entities || []).join(' ') + ' ' + mem.category);
+      const docLen = Math.max(1, docTokens.length);
+      let score = 0;
+
+      if (queryTokens.length) {
+        const tfMap = {};
+        docTokens.forEach(t => { tfMap[t] = (tfMap[t] || 0) + 1; });
+        const k1 = 1.4, b = 0.75;
+        for (const qt of queryTokens) {
+          const tf = tfMap[qt] || 0;
+          if (!tf) continue;
+          const df = docFreq[qt] || 1;
+          const idf = Math.log(1 + (totalDocs - df + 0.5) / (df + 0.5));
+          score += idf * ((tf * (k1 + 1)) / (tf + k1 * (1 - b + b * (docLen / Math.max(1, avgDocLen)))));
+        }
+        for (const ent of (mem.entities || [])) {
+          if (queryLower.includes(ent.toLowerCase())) score += 1.8;
+        }
+      }
+
+      const ageDays = Math.max(0, (Date.now() - mem.lastRecalledAt) / 86400000);
+      const recency = Math.exp(-ageDays / 30);
+      const hebbian = Math.log1p(mem.recallCount) * 0.25;
+      const total = score + (queryTokens.length ? (score > 0 ? recency * 0.35 + hebbian : 0) : recency + hebbian);
+      return Number(total.toFixed(3));
+    }
+
+    function recallMemories(query, limit = 6, reinforce = true) {
+      const items = state.memories.map(normalizeMemory);
+      if (!items.length) return [];
+      const qTokens = tokenize(query);
+      const qLower = String(query || '').toLowerCase();
+
+      const docFreq = {};
+      let lenSum = 0;
+      items.forEach(m => {
+        const toks = tokenize(m.text + ' ' + (m.entities || []).join(' ') + ' ' + m.category);
+        lenSum += toks.length;
+        new Set(toks).forEach(t => { docFreq[t] = (docFreq[t] || 0) + 1; });
+      });
+      const avgLen = lenSum / items.length;
+
+      const scored = items.map(m => ({
+        mem: m,
+        score: scoreMemory(m, qTokens, qLower, avgLen, docFreq, items.length)
+      }));
+
+      const pinned = scored.filter(x => x.mem.pinned);
+      const rest = scored.filter(x => !x.mem.pinned && (qTokens.length ? x.score > 0.1 : true))
+        .sort((a, b) => b.score - a.score);
+
+      const picked = [...pinned, ...rest].slice(0, limit);
+      if (reinforce && qTokens.length) {
+        const now = Date.now();
+        let changed = false;
+        picked.forEach(p => {
+          if (p.score > 0.1) {
+            const orig = state.memories.find(x => x.id === p.mem.id);
+            if (orig) {
+              orig.recallCount = (Number(orig.recallCount) || 0) + 1;
+              orig.lastRecalledAt = now;
+              changed = true;
+            }
+          }
+        });
+        if (changed) MemDB.syncAll(state.memories);
+      }
+      return picked;
+    }
+
+    function addMemory(text, category = 'fact', pinned = false) {
+      const clean = String(text || '').trim();
+      if (!clean) return null;
+      const existing = state.memories.find(m => m.text.toLowerCase() === clean.toLowerCase());
+      if (existing) {
+        existing.lastRecalledAt = Date.now();
+        existing.recallCount = (existing.recallCount || 0) + 1;
+        MemDB.syncAll(state.memories);
+        renderMemories();
+        return existing;
+      }
+      const item = normalizeMemory({ id: 'm_' + Date.now(), text: clean, category, pinned, createdAt: Date.now(), lastRecalledAt: Date.now(), recallCount: 0 });
+      state.memories.unshift(item);
+      MemDB.syncAll(state.memories);
+      renderMemories();
+      return item;
+    }
+
+    function togglePinMemory(id) {
+      const item = state.memories.find(m => m.id === id);
+      if (!item) return;
+      item.pinned = !item.pinned;
+      MemDB.syncAll(state.memories);
+      renderMemories();
+      showToast(item.pinned ? 'Memory pinned to core context.' : 'Memory unpinned.');
+    }
+
+    function deleteMemory(id) {
+      state.memories = state.memories.filter(m => m.id !== id);
+      MemDB.syncAll(state.memories);
+      renderMemories();
+      showToast('Memory removed.');
+    }
+
+    function renderMemories() {
+      state.memories = state.memories.map(normalizeMemory);
+      const list = $('memList');
+      $('memBadge').textContent = state.memories.length;
+      $('statMemCount').textContent = `${state.memories.length} items`;
+      const pinnedCount = state.memories.filter(m => m.pinned).length;
+      const statusEl = $('memEngineStatus');
+      if (statusEl) statusEl.textContent = `STORE: ${state.memBackend} · ${pinnedCount} pinned · ${state.memories.length} total`;
+
+      let view = state.memories.slice();
+      if (state.memFilter === 'pinned') view = view.filter(m => m.pinned);
+      else if (state.memFilter !== 'all') view = view.filter(m => m.category === state.memFilter);
+
+      let scoreMap = {};
+      if (state.memSearch.trim()) {
+        const hits = recallMemories(state.memSearch, view.length || 50, false);
+        const hitIds = new Set(hits.map(h => { scoreMap[h.mem.id] = h.score; return h.mem.id; }));
+        view = view.filter(m => hitIds.has(m.id)).sort((a, b) => (scoreMap[b.id] || 0) - (scoreMap[a.id] || 0));
+      } else {
+        view.sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || b.lastRecalledAt - a.lastRecalledAt);
+      }
+
+      if (!view.length) {
+        list.innerHTML = `<div class="text-xs text-cyan-200/45 py-6 text-center">No matching memories. Save one above or say "Remember..."</div>`;
+        return;
+      }
+
+      const catColor = { fact: 'text-cyan-300 border-cyan-500/30', preference: 'text-amber-300 border-amber-500/30', project: 'text-emerald-300 border-emerald-500/30', task: 'text-purple-300 border-purple-500/30' };
+      list.innerHTML = view.map(m => {
+        const scoreTag = scoreMap[m.id] ? `<span class="px-1.5 py-0.5 rounded bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 text-[9px] font-mono-hud">${scoreMap[m.id].toFixed(2)}</span>` : '';
+        const entTags = (m.entities || []).slice(0, 3).map(e => `<span class="text-[9px] font-mono-hud text-cyan-200/50">#${escapeHtml(e)}</span>`).join(' ');
+        return `
+        <div class="p-3 rounded-xl bg-slate-950/60 border ${m.pinned ? 'border-cyan-400/45' : 'border-cyan-500/15'} space-y-1.5">
+          <div class="flex items-start justify-between gap-2">
+            <p class="text-xs sm:text-sm text-cyan-100 leading-snug flex-1">${escapeHtml(m.text)}</p>
+            <div class="flex items-center gap-0.5 shrink-0">
+              <button type="button" data-pin="${m.id}" class="pin-mem p-1 ${m.pinned ? 'text-amber-300' : 'text-cyan-200/35 hover:text-cyan-200'}" title="${m.pinned ? 'Unpin' : 'Pin to core context'}">
+                <i data-lucide="pin" class="w-3.5 h-3.5"></i>
+              </button>
+              <button type="button" data-del="${m.id}" class="del-mem p-1 text-cyan-200/35 hover:text-amber-300" title="Delete">
+                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+              </button>
+            </div>
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span class="px-1.5 py-0.5 rounded border ${catColor[m.category] || catColor.fact} text-[9px] font-mono-hud uppercase">${escapeHtml(m.category)}</span>
+            ${scoreTag}
+            <span class="text-[9px] font-mono-hud text-cyan-200/40">recalls:${m.recallCount || 0}</span>
+            ${entTags}
+          </div>
+        </div>`;
+      }).join('');
+      lucide.createIcons();
+      list.querySelectorAll('.del-mem').forEach(btn => btn.addEventListener('click', () => deleteMemory(btn.dataset.del)));
+      list.querySelectorAll('.pin-mem').forEach(btn => btn.addEventListener('click', () => togglePinMemory(btn.dataset.pin)));
+    }
+
+    function escapeHtml(str) {
+      return str.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+
+    // Deploy Checklist
+    function renderDeploy() {
+      const container = $('deployChecklist');
+      const done = deployCatalog.filter(s => state.deploySteps[s.id]).length;
+      $('deployProgress').textContent = `${done}/${deployCatalog.length}`;
+      container.innerHTML = deployCatalog.map(step => {
+        const checked = !!state.deploySteps[step.id];
+        return `
+          <label class="flex items-start gap-3 p-3 rounded-xl bg-slate-950/60 border ${checked ? 'border-emerald-400/40' : 'border-cyan-500/15'} cursor-pointer transition">
+            <input type="checkbox" data-step="${step.id}" ${checked ? 'checked' : ''} class="deploy-cb mt-0.5 accent-cyan-400 w-4 h-4 shrink-0" />
+            <div>
+              <div class="text-xs sm:text-sm font-semibold ${checked ? 'text-emerald-300 line-through opacity-80' : 'text-cyan-100'}">${step.title}</div>
+              <p class="text-xs text-cyan-200/60 mt-0.5 leading-relaxed">${step.desc}</p>
+            </div>
+          </label>
+        `;
+      }).join('');
+      container.querySelectorAll('.deploy-cb').forEach(cb => {
+        cb.addEventListener('change', () => {
+          state.deploySteps[cb.dataset.step] = cb.checked;
+          Store.set('jarvis_deploy', state.deploySteps);
+          renderDeploy();
+    updateSoulUI();
+    $('upgradeRepoInput').value = state.upgradeRepo;
+    $('upgradePathInput').value = state.upgradePath;
+
+    $('checkUpgradeBtn').addEventListener('click', async () => {
+      const badge = $('upgradeStatusBadge');
+      const out = $('upgradeOutput');
+      badge.textContent = 'CHECKING...';
+      const res = await checkGitHubUpgrade($('upgradeRepoInput').value, $('upgradePathInput').value);
+      out.classList.remove('hidden');
+      if (!res.ok) {
+        badge.textContent = 'ERROR';
+        out.textContent = res.error;
+        return;
+      }
+      badge.textContent = res.isNew ? 'UPDATE READY' : 'UP TO DATE';
+      out.innerHTML = `
+        <div class="font-mono-hud text-cyan-200">${escapeHtml(res.owner)}/${escapeHtml(res.repo)} · ${escapeHtml(res.shortSha)}</div>
+        <div class="text-cyan-100/80">${escapeHtml(res.message)}</div>
+        <div class="flex flex-wrap gap-2 pt-1">
+          <button id="dlUpdateBtn" type="button" class="px-2.5 py-1 rounded-lg bg-cyan-400/90 hover:bg-cyan-300 text-slate-950 font-semibold text-[11px]">Download Updated .html</button>
+          <a href="${res.htmlUrl}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1 rounded-lg border border-cyan-500/30 text-cyan-300 text-[11px]">View Commit ↗</a>
+        </div>`;
+      $('dlUpdateBtn').addEventListener('click', () => downloadLatestFromGitHub(res.owner, res.repo, res.path, res.sha));
+    });
+
+    $('pullJarvisSoulBtn').addEventListener('click', async () => {
+      showToast('Fetching JARVIS SOUL.md from GitHub...');
+      const res = await installSoulFromGitHub('RubinTry', 'assistant-x-openclaw', 'prompts/jarvis/SOUL.md');
+      if (res.ok) {
+        playChime('ping');
+        showToast(`Upgraded persona: ${res.name}`);
+      } else {
+        showToast(`Soul fetch failed: ${res.error}`);
+      }
+    });
+
+    $('syncMemToGhBtn').addEventListener('click', async () => {
+      const res = await pushMemoriesToGitHub();
+      if (res.ok) {
+        playChime('ping');
+        showToast('Synced jarvis_memories.json to GitHub!');
+        const out = $('upgradeOutput');
+        out.classList.remove('hidden');
+        out.innerHTML = `<div class="text-emerald-300">Memory backup pushed to GitHub.</div>${res.url ? `<a href="${res.url}" target="_blank" rel="noopener noreferrer" class="text-cyan-300 underline">View file ↗</a>` : ''}`;
+      } else {
+        showToast(res.error);
+      }
+    });
+
+    $('resetSoulBtn').addEventListener('click', () => {
+      state.soulName = '';
+      state.soulPrompt = '';
+      Store.set('jarvis_soul_name', '');
+      Store.set('jarvis_soul_prompt', '');
+      updateSoulUI();
+      showToast('Reverted to default JARVIS persona.');
+    });
+        });
+      });
+    }
+
+    // Telemetry updates
+    function updateTelemetry() {
+      const now = new Date();
+      $('liveClock').textContent = now.toLocaleTimeString([], { hour12: false });
+      $('telViewport').textContent = `${window.innerWidth} × ${window.innerHeight}`;
+      const online = navigator.onLine;
+      $('statNetwork').textContent = online ? 'ONLINE' : 'OFFLINE';
+      $('statNetwork').className = online ? 'text-xs text-emerald-300 font-medium' : 'text-xs text-amber-300 font-medium';
+      $('telOnline').textContent = online ? 'ONLINE' : 'OFFLINE';
+      $('telOnline').className = online ? 'text-emerald-300' : 'text-amber-300';
+      $('telSpeech').textContent = SpeechRec ? 'SUPPORTED' : 'TEXT ONLY';
+      try {
+        $('telTz').textContent = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Local';
+      } catch (e) {}
+    }
+
+    if (navigator.getBattery) {
+      navigator.getBattery().then(bat => {
+        const sync = () => {
+          const pct = Math.round(bat.level * 100);
+          state.batteryShort = `${pct}%`;
+          state.batteryText = `${pct}%${bat.charging ? ' (Charging)' : ''}`;
+          $('statBattery').textContent = state.batteryShort;
+          $('telBattery').textContent = state.batteryText;
+        };
+        sync();
+        bat.addEventListener('levelchange', sync);
+        bat.addEventListener('chargingchange', sync);
+      }).catch(() => {});
+    } else {
+      $('telBattery').textContent = 'Browser restricted';
+    }
+
+    function updateEngineBadge() {
+      const b = $('engineBadge');
+      if (state.apiKey) {
+        const tag = state.gemmaModel === 'gemma-4-31b-it' ? 'GEMMA 4 · 31B' : 'GEMMA 4 · 26B';
+        b.textContent = state.thinkingHigh ? `${tag} · THINK` : tag;
+        b.className = 'px-2 py-0.5 rounded-full border border-emerald-400/40 bg-emerald-500/10 text-emerald-300';
+      } else {
+        b.textContent = 'GEMMA 4 · STANDBY';
+        b.className = 'px-2 py-0.5 rounded-full border border-cyan-400/30 bg-cyan-500/10 text-cyan-300';
+      }
+    }
+
+    function syncAlwaysOnPill() {
+      const pill = $('alwaysOnPill');
+      if (!pill) return;
+      if (state.alwaysOn) {
+        pill.textContent = 'AUTO: ON';
+        pill.className = 'px-2 py-0.5 rounded-full border border-emerald-400/50 bg-emerald-500/15 text-emerald-300 transition shrink-0';
+      } else {
+        pill.textContent = 'AUTO: OFF';
+        pill.className = 'px-2 py-0.5 rounded-full border border-cyan-500/25 bg-slate-950/60 text-cyan-200/70 hover:border-cyan-400/50 transition shrink-0';
+      }
+    }
+
+    function setAlwaysOn(enabled) {
+      state.alwaysOn = !!enabled;
+      Store.set('jarvis_always_on', state.alwaysOn);
+      syncAlwaysOnPill();
+      showToast(state.alwaysOn ? 'Always-on mode enabled (7.5s window).' : 'Always-on mode disabled.');
+    }
+
+    function activateCodeBlack() {
+      clearTimeout(state.contTimer);
+      if (recognition) { try { recognition.stop(); } catch (e) {} }
+      if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+      playChime('alert');
+      $('codeBlackOverlay').classList.remove('hidden');
+      $('codeBlackOverlay').classList.add('flex');
+      $('cbOverrideInput').value = '';
+    }
+
+    function deactivateCodeBlack() {
+      $('codeBlackOverlay').classList.add('hidden');
+      $('codeBlackOverlay').classList.remove('flex');
+      setAgentMode('standby');
+      playChime('ping');
+      showToast('Code Black cleared. Systems restored.');
+      appendMessage('jarvis', `Override accepted, ${state.userTitle}. All systems restored.`);
+    }
+
+    function syncSoundIcon() {
+      const btn = $('soundToggle');
+      btn.innerHTML = `<i data-lucide="${state.soundOn ? 'volume-2' : 'volume-x'}" class="w-4 h-4"></i>`;
+      lucide.createIcons();
+    }
+
+    // Tab Navigation
+    document.querySelectorAll('.nav-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const target = btn.dataset.tab;
+        document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('tab-active'));
+        btn.classList.add('tab-active');
+        ['core', 'memory', 'tools', 'deploy'].forEach(v => {
+          const sec = $('view-' + v);
+          if (v === target) {
+            sec.classList.remove('hidden');
+            sec.classList.add('flex');
+          } else {
+            sec.classList.add('hidden');
+            sec.classList.remove('flex');
+          }
+        });
+      });
+    });
+
+    // Event Bindings
+    $('cmdForm').addEventListener('submit', e => {
+      e.preventDefault();
+      const val = $('cmdInput').value;
+      $('cmdInput').value = '';
+      processCommand(val);
+    });
+
+    $('reactorBtn').addEventListener('click', triggerVoice);
+    $('micBtn').addEventListener('click', triggerVoice);
+    $('alwaysOnPill').addEventListener('click', () => setAlwaysOn(!state.alwaysOn));
+
+    $('cbUnlockZone').addEventListener('click', () => {
+      state.cbTaps += 1;
+      clearTimeout(state.cbTapTimer);
+      state.cbTapTimer = setTimeout(() => { state.cbTaps = 0; }, 1600);
+      if (state.cbTaps >= 4) {
+        state.cbTaps = 0;
+        deactivateCodeBlack();
+      }
+    });
+    $('cbUnlockForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      if ($('cbOverrideInput').value.trim().toLowerCase() === 'override alpha') {
+        deactivateCodeBlack();
+      } else {
+        playChime('alert');
+        $('cbOverrideInput').value = '';
+        showToast('Invalid override phrase.');
+      }
+    });
+
+    $('imgBtn').addEventListener('click', () => $('imgFileInput').click());
+    $('clearImgBtn').addEventListener('click', clearPendingImage);
+    $('imgFileInput').addEventListener('change', (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const result = String(reader.result || '');
+        const comma = result.indexOf(',');
+        if (comma === -1) return;
+        state.pendingImage = {
+          mimeType: file.type || 'image/jpeg',
+          data: result.slice(comma + 1),
+          name: file.name || 'photo.jpg'
+        };
+        $('imgPreviewThumb').src = result;
+        $('imgPreviewName').textContent = state.pendingImage.name;
+        $('imgPreviewBar').classList.remove('hidden');
+        $('imgPreviewBar').classList.add('flex');
+        showToast('Photo ready for Gemma 4 Vision.');
+      };
+      reader.readAsDataURL(file);
+    });
+
+    document.querySelectorAll('.quick-chip').forEach(chip => {
+      chip.addEventListener('click', () => {
+        playChime('ping');
+        processCommand(chip.dataset.cmd);
+      });
+    });
+
+    $('clearChatBtn').addEventListener('click', () => {
+      $('chatLog').innerHTML = '';
+      state.history = [];
+      appendMessage('jarvis', `Command stream cleared, ${state.userTitle}. Ready for your next directive.`);
+    });
+
+    $('memForm').addEventListener('submit', e => {
+      e.preventDefault();
+      const val = $('memInput').value.trim();
+      const cat = $('memCatSelect').value || 'fact';
+      if (!val) return;
+      $('memInput').value = '';
+      addMemory(val, cat, false);
+      playChime('ping');
+      showToast(`Saved (${cat}) to Smart Memory.`);
+    });
+
+    $('memSearchInput').addEventListener('input', e => {
+      state.memSearch = e.target.value;
+      renderMemories();
+    });
+    $('memFilterCat').addEventListener('change', e => {
+      state.memFilter = e.target.value;
+      renderMemories();
+    });
+    $('exportMemBtn').addEventListener('click', () => {
+      const json = JSON.stringify({ exportedAt: new Date().toISOString(), memories: state.memories }, null, 2);
+      downloadTextFile('jarvis_memories.json', json);
+    });
+    $('importMemBtn').addEventListener('click', () => $('importMemFile').click());
+    $('importMemFile').addEventListener('change', e => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(String(reader.result || '{}'));
+          const incoming = Array.isArray(parsed) ? parsed : (parsed.memories || []);
+          let added = 0;
+          incoming.forEach(m => {
+            if (m && m.text) {
+              const ex = state.memories.find(x => x.text.toLowerCase() === String(m.text).trim().toLowerCase());
+              if (!ex) { state.memories.push(normalizeMemory(m)); added++; }
+            }
+          });
+          MemDB.syncAll(state.memories);
+          renderMemories();
+          showToast(`Imported ${added} new memor${added === 1 ? 'y' : 'ies'}.`);
+        } catch (err) {
+          showToast('Invalid JSON memory file.');
+        }
+        $('importMemFile').value = '';
+      };
+      reader.readAsText(file);
+    });
+
+    document.querySelectorAll('.timer-preset').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const secs = parseInt(btn.dataset.timer, 10);
+        startTimer(secs);
+        playChime('ping');
+        showToast(`Timer started for ${secs / 60} min.`);
+      });
+    });
+    $('cancelTimerBtn').addEventListener('click', () => {
+      stopTimer();
+      showToast('Timer stopped.');
+    });
+
+    $('copyBriefingBtn').addEventListener('click', () => {
+      const now = new Date();
+      const txt = [
+        `J.A.R.V.I.S. Briefing — ${now.toLocaleString()}`,
+        `Power: ${state.batteryText} | Network: ${navigator.onLine ? 'Online' : 'Offline'}`,
+        `Memories (${state.memories.length}):`,
+        ...state.memories.map(m => `- ${m.text}`)
+      ].join('\n');
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(txt).then(() => showToast('Briefing copied!')).catch(() => fallbackCopy(txt));
+      } else {
+        fallbackCopy(txt);
+      }
+    });
+
+    function fallbackCopy(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); showToast('Briefing copied!'); } catch (e) {}
+      document.body.removeChild(ta);
+    }
+
+    $('soundToggle').addEventListener('click', () => {
+      state.soundOn = !state.soundOn;
+      Store.set('jarvis_sound', state.soundOn);
+      if (!state.soundOn) {
+        if (activeAudio) { activeAudio.pause(); activeAudio = null; }
+        if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+      }
+      syncSoundIcon();
+    syncAlwaysOnPill();
+      showToast(state.soundOn ? 'Audio & voice enabled.' : 'Audio muted.');
+    });
+
+    // Settings Modal
+    $('settingsBtn').addEventListener('click', () => {
+      $('gemmaModelSelect').value = state.gemmaModel;
+      $('thinkingToggle').checked = !!state.thinkingHigh;
+      $('webSearchToggle').checked = !!state.webSearchEnabled;
+      $('contWindowToggle').checked = !!state.contWindowEnabled;
+      $('githubTokenInput').value = state.githubToken;
+      $('blenderBridgeInput').value = state.blenderBridgeUrl;
+      checkStorageNote();
+      $('apiKeyInput').value = state.apiKey;
+      $('webhookInput').value = state.webhookUrl;
+      $('personaNameInput').value = state.userTitle;
+      populateDeviceVoices();
+      $('voiceEngineSelect').value = state.voiceEngine;
+      $('geminiVoiceSelect').value = state.geminiVoice;
+      $('deviceVoiceSelect').value = state.deviceVoiceName;
+      $('voiceRate').value = state.voiceRate;
+      $('voicePitch').value = state.voicePitch;
+      $('rateVal').textContent = `${Number(state.voiceRate).toFixed(2)}x`;
+      $('pitchVal').textContent = Number(state.voicePitch).toFixed(2);
+      $('settingsModal').classList.remove('hidden');
+      $('settingsModal').classList.add('flex');
+    });
+    function closeSettings() {
+      $('settingsModal').classList.add('hidden');
+      $('settingsModal').classList.remove('flex');
+    }
+    $('closeSettingsBtn').addEventListener('click', closeSettings);
+    $('backSettingsBtn').addEventListener('click', closeSettings);
+    $('cancelSettingsBtn').addEventListener('click', closeSettings);
+    $('settingsModal').addEventListener('click', (e) => {
+      if (e.target === $('settingsModal')) closeSettings();
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && !$('settingsModal').classList.contains('hidden')) closeSettings();
+    });
+    $('voiceRate').addEventListener('input', e => { $('rateVal').textContent = `${Number(e.target.value).toFixed(2)}x`; });
+    $('voicePitch').addEventListener('input', e => { $('pitchVal').textContent = Number(e.target.value).toFixed(2); });
+    $('testVoiceBtn').addEventListener('click', () => {
+      state.voiceEngine = $('voiceEngineSelect').value || 'gemini';
+      state.geminiVoice = $('geminiVoiceSelect').value || 'Charon';
+      state.deviceVoiceName = $('deviceVoiceSelect').value || '';
+      state.voiceRate = parseFloat($('voiceRate').value) || 1.0;
+      state.voicePitch = parseFloat($('voicePitch').value) || 0.95;
+      const sample = `All systems nominal, ${$('personaNameInput').value.trim() || state.userTitle}. J.A.R.V.I.S. voice synthesis is online.`;
+      speak(sample, true);
+    });
+    $('downloadAppBtn').addEventListener('click', () => {
+      try {
+        const fullHtml = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+        const blob = new Blob([fullHtml], { type: 'text/html' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'jarvis_s22.html';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showToast('Saved jarvis_s22.html — open in Chrome to persist keys.');
+      } catch (e) {
+        showToast('Download blocked in this preview.');
+      }
+    });
+
+    function checkStorageNote() {
+      const note = $('storageStatusNote');
+      if (!note) return;
+      try {
+        localStorage.setItem('__jarvis_test', '1');
+        localStorage.removeItem('__jarvis_test');
+        note.textContent = 'Browser storage is active. Note: chat preview cards may reset between opens — download the .html file below and open it in Chrome/Samsung Internet on your S22 Ultra to keep your key permanently.';
+      } catch (e) {
+        note.textContent = 'Temporary session: this preview blocks saved storage. Download jarvis_s22.html below and open it in Chrome/Samsung Internet on your S22 Ultra so your API key stays saved.';
+      }
+    }
+
+    $('saveSettingsBtn').addEventListener('click', () => {
+      state.gemmaModel = $('gemmaModelSelect').value || 'gemma-4-26b-a4b-it';
+      state.thinkingHigh = $('thinkingToggle').checked;
+      state.webSearchEnabled = $('webSearchToggle').checked;
+      state.contWindowEnabled = $('contWindowToggle').checked;
+      state.githubToken = $('githubTokenInput').value.trim();
+      const rawBridge = $('blenderBridgeInput').value.trim();
+      state.blenderBridgeUrl = rawBridge && rawBridge.startsWith('https://') ? rawBridge : '';
+      if (rawBridge && !rawBridge.startsWith('https://')) {
+        showToast('Blender Bridge ignored: must start with https://');
+      }
+      state.apiKey = $('apiKeyInput').value.trim();
+      const rawHook = $('webhookInput').value.trim();
+      state.webhookUrl = rawHook && rawHook.startsWith('https://') ? rawHook : '';
+      if (rawHook && !rawHook.startsWith('https://')) {
+        showToast('Webhook ignored: must start with https://');
+      }
+      state.userTitle = $('personaNameInput').value.trim() || 'Sir';
+      state.voiceEngine = $('voiceEngineSelect').value || 'gemini';
+      state.geminiVoice = $('geminiVoiceSelect').value || 'Charon';
+      state.deviceVoiceName = $('deviceVoiceSelect').value || '';
+      state.voiceRate = parseFloat($('voiceRate').value) || 1.0;
+      state.voicePitch = parseFloat($('voicePitch').value) || 0.95;
+      Store.set('jarvis_web_search', state.webSearchEnabled);
+      Store.set('jarvis_cont_window', state.contWindowEnabled);
+      Store.set('jarvis_github_token', state.githubToken);
+      Store.set('jarvis_blender_bridge', state.blenderBridgeUrl);
+      Store.set('jarvis_gemma_model', state.gemmaModel);
+      Store.set('jarvis_thinking_high', state.thinkingHigh);
+      Store.set('jarvis_webhook', state.webhookUrl);
+      Store.set('jarvis_api_key', state.apiKey);
+      Store.set('jarvis_title', state.userTitle);
+      Store.set('jarvis_voice_engine', state.voiceEngine);
+      Store.set('jarvis_gemini_voice', state.geminiVoice);
+      Store.set('jarvis_device_voice', state.deviceVoiceName);
+      Store.set('jarvis_rate', state.voiceRate);
+      Store.set('jarvis_pitch', state.voicePitch);
+      updateEngineBadge();
+      $('settingsModal').classList.add('hidden');
+      $('settingsModal').classList.remove('flex');
+      showToast(state.apiKey ? `Gemma 4 active (${state.gemmaModel}).` : 'Saved. Add an API key to wake Gemma 4.');
+    });
+
+    // Init
+    window.addEventListener('resize', updateTelemetry);
+    window.addEventListener('online', updateTelemetry);
+    window.addEventListener('offline', updateTelemetry);
+    lucide.createIcons();
+    syncSoundIcon();
+    updateEngineBadge();
+    renderMemories();
+    MemDB.init();
+    renderBlenderVault();
+    renderDeploy();
+    updateTelemetry();
+    setInterval(updateTelemetry, 1000);
+    appendMessage('jarvis', `Good day, ${state.userTitle}. AbuZar protocols installed: 7.5s conversational continuation window, Always-On voice toggle (AUTO pill above), and Code Black lockdown (say "Code Black" — unlock with 4-tap top-right or "override alpha"). All Gemma 4, Web, GitHub, and Blender tools remain online.`);
+    requestAnimationFrame(drawReactor);
+  </script>
+</body>
+</html>
