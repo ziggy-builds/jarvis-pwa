@@ -781,26 +781,50 @@
     }
 
     async function speakGemini(cleanText) {
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash-tts:generateContent?key=${encodeURIComponent(state.apiKey)}`;
-      const r = await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [{ parts: [{ text: cleanText }] }],
-          generationConfig: {
-            responseModalities: ['AUDIO'],
-            speechConfig: {
-              voiceConfig: {
-                prebuiltVoiceConfig: { voiceName: state.geminiVoice || 'Charon' }
+      const models = ['gemini-3.8-flash-tts', 'gemini-3.8-flash-lite-tts'];
+      let lastErr = null;
+      let inline = null;
+
+      for (const ttsModel of models) {
+        try {
+          const url = `https://generativelanguage.googleapis.com/v1beta/models/${ttsModel}:generateContent?key=${encodeURIComponent(state.apiKey)}`;
+          const r = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              contents: [{ role: 'user', parts: [{ text: cleanText }] }],
+              generationConfig: {
+                responseModalities: ['AUDIO'],
+                speechConfig: {
+                  voiceConfig: {
+                    prebuiltVoiceConfig: { voiceName: state.geminiVoice || 'Charon' }
+                  }
+                }
               }
-            }
+            })
+          });
+          if (!r.ok) {
+            let detail = `HTTP ${r.status}`;
+            try {
+              const ej = await r.json();
+              if (ej?.error?.message) detail = `HTTP ${r.status}: ${ej.error.message}`;
+            } catch (e) {}
+            lastErr = new Error(`${ttsModel} ${detail}`);
+            continue;
           }
-        })
-      });
-      if (!r.ok) throw new Error(`TTS HTTP ${r.status}`);
-      const d = await r.json();
-      const inline = d?.candidates?.[0]?.content?.parts?.[0]?.inlineData;
-      if (!inline || !inline.data) throw new Error('No audio returned');
+          const d = await r.json();
+          const parts = d?.candidates?.[0]?.content?.parts || [];
+          const audioPart = parts.find(p => p.inlineData && p.inlineData.data);
+          if (audioPart) {
+            inline = audioPart.inlineData;
+            break;
+          }
+          lastErr = new Error(`${ttsModel}: no audio returned`);
+        } catch (e) {
+          lastErr = e;
+        }
+      }
+      if (!inline || !inline.data) throw (lastErr || new Error('Neural TTS unavailable'));
       const mime = inline.mimeType || 'audio/pcm;rate=24000';
       const rateMatch = mime.match(/rate=(\d+)/i);
       const audioUrl = /wav|mp3|ogg|mpeg/i.test(mime)
@@ -829,8 +853,14 @@
       if (!clean) return;
       if (activeAudio) { activeAudio.pause(); activeAudio = null; }
       if (state.voiceEngine === 'gemini' && state.apiKey) {
-        speakGemini(clean).catch(() => speakDevice(clean));
+        speakGemini(clean).catch((err) => {
+          showToast(`Neural voice fallback (${err.message})`);
+          speakDevice(clean);
+        });
       } else {
+        if (state.voiceEngine === 'gemini' && !state.apiKey) {
+          showToast('Add your API key in Settings for Gemini Neural TTS.');
+        }
         speakDevice(clean);
       }
     }
